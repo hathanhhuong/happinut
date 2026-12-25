@@ -127,6 +127,7 @@ h3 { font-size: 1.05rem; }
 .card-title a { text-decoration: none; color: var(--brown); }
 .card-desc { font-size: 0.88rem; color: var(--muted); margin: 0 0 12px; flex: 1; }
 .size-adds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.size-adds.single { grid-template-columns: 1fr; }
 .size-add { border: 1.5px solid var(--line); background: var(--cream); border-radius: 10px; padding: 7px 4px; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; line-height: 1.25; transition: border-color 0.15s, background 0.15s; }
 .size-add:hover:not(:disabled) { border-color: var(--caramel); background: #fff; }
 .size-add:disabled { opacity: 0.5; cursor: not-allowed; }

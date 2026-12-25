@@ -13,6 +13,9 @@ const CATEGORY_ICON = {
   'Hạt mix': '🥗',
   Granola: '🥣',
   'Hạt nhỏ': '🌻',
+  'Xoài sấy': '🥭',
+  'Khoai sấy': '🍠',
+  Bánh: '🍪',
 };
 
 function hue(str) {
@@ -45,6 +48,11 @@ export function isOnSale(p) {
   return SIZES.some((s) => unitPrice(p, s) < (Number(p['price_' + s]) || 0));
 }
 
+/** Các size có bán (ô giá trên Sheet có số). Món chỉ bán 500g thì chỉ có ['500']. */
+export function sizesOf(p) {
+  return SIZES.filter((s) => unitPrice(p, s) > 0);
+}
+
 export function isSoldOut(p, size) {
   const st = stockOf(p, size);
   return (st !== null && st <= 0) || unitPrice(p, size) <= 0;
@@ -52,12 +60,13 @@ export function isSoldOut(p, size) {
 
 export function productCard(p) {
   const url = `product.html?id=${encodeURIComponent(p.id)}`;
-  const allOut = SIZES.every((s) => isSoldOut(p, s));
+  const sizes = sizesOf(p);
+  const allOut = sizes.every((s) => isSoldOut(p, s));
   const badges = [
     isOnSale(p) ? '<span class="badge badge-sale">Giảm giá</span>' : '',
     allOut ? '<span class="badge badge-out">Hết hàng</span>' : '',
   ].join('');
-  const buttons = SIZES.map((s) => {
+  const buttons = sizes.map((s) => {
     const out = isSoldOut(p, s);
     return `<button class="size-add" data-add="${esc(p.id)}" data-size="${s}" ${out ? 'disabled' : ''} title="Thêm gói ${s}g vào giỏ">
       <span class="size-add-label">${s}g</span>
@@ -70,7 +79,7 @@ export function productCard(p) {
       <p class="card-cat">${esc(p.category)}</p>
       <h3 class="card-title"><a href="${url}">${esc(p.name)}</a></h3>
       <p class="card-desc">${esc(p.short_desc)}</p>
-      <div class="size-adds">${buttons}</div>
+      <div class="size-adds ${sizes.length === 1 ? 'single' : ''}">${buttons}</div>
     </div>
   </article>`;
 }

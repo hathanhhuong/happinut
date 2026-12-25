@@ -1,6 +1,6 @@
 import { initLayout, openDrawer } from '../ui/layout.js';
-import { productCard, productImage, priceHtml, isSoldOut, esc, toast } from '../ui/components.js';
-import { SIZES, MAX_QTY, stockOf } from '../pricing.js';
+import { productCard, productImage, priceHtml, isSoldOut, sizesOf, esc, toast } from '../ui/components.js';
+import { MAX_QTY, stockOf } from '../pricing.js';
 import { cart } from '../cart.js';
 
 const { products } = await initLayout('shop');
@@ -14,7 +14,8 @@ if (!p) {
   document.title = `${p.name} — Happinut`;
   document.getElementById('crumb').innerHTML = `› <a href="shop.html?cat=${encodeURIComponent(p.category)}">${esc(p.category)}</a> › ${esc(p.name)}`;
 
-  let size = SIZES.find((s) => !isSoldOut(p, s)) || SIZES[0];
+  const sizes = sizesOf(p);
+  let size = sizes.find((s) => !isSoldOut(p, s)) || sizes[0] || '250';
   let qty = 1;
 
   const info = [
@@ -39,9 +40,9 @@ if (!p) {
           <p class="lead">${esc(p.short_desc)}</p>
           <div class="pd-price">${priceHtml(p, size)}</div>
           <div class="field">
-            <span class="label">Chọn size</span>
+            <span class="label">${sizes.length > 1 ? 'Chọn size' : 'Quy cách'}</span>
             <div class="size-picker" role="radiogroup" aria-label="Size">
-              ${SIZES.map((s) => `<button role="radio" aria-checked="${s === size}" class="size-opt ${s === size ? 'active' : ''}" data-size="${s}" ${isSoldOut(p, s) ? 'disabled' : ''}>
+              ${sizes.map((s) => `<button role="radio" aria-checked="${s === size}" class="size-opt ${s === size ? 'active' : ''}" data-size="${s}" ${isSoldOut(p, s) ? 'disabled' : ''}>
                 Gói ${s}g${isSoldOut(p, s) ? ' · Hết hàng' : ''}</button>`).join('')}
             </div>
           </div>
