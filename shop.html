@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cửa hàng — Happinut</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥜</text></svg>" />
+</head>
+<body>
+  <main class="container section">
+    <h1>Cửa hàng</h1>
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Tìm hạt điều, óc chó, granola…" aria-label="Tìm sản phẩm" />
+      <select id="sort" aria-label="Sắp xếp">
+        <option value="featured">Nổi bật</option>
+        <option value="price-asc">Giá thấp → cao</option>
+        <option value="price-desc">Giá cao → thấp</option>
+        <option value="name">Tên A → Z</option>
+      </select>
+    </div>
+    <div class="chips" id="cats" role="tablist" aria-label="Danh mục"></div>
+    <p class="muted" id="count"></p>
+    <div class="grid" id="list"><div class="loading">Đang tải sản phẩm…</div></div>
+  </main>
+  <script type="module" src="/src/pages/shop.js"></script>
+</body>
+</html>
