@@ -36,13 +36,15 @@ Mã thử: `GIAM30K` (−30k, đơn từ 300k), `FREESHIP` (đơn từ 200k), `H
 
 > Sau mỗi lần sửa code Apps Script: **Triển khai → Quản lý các bản triển khai → ✏️ → Phiên bản: Mới → Triển khai** (URL giữ nguyên).
 
-## 3. Đưa web lên mạng (miễn phí)
+## 3. Web đang chạy ở đâu
 
-**Netlify** (dễ nhất): đăng nhập netlify.com → *Add new site → Import from Git* (hoặc kéo thả thư mục `dist`).
-- Build command: `npm run build`, Publish directory: `dist`
-- Environment variables: `VITE_API_URL` = URL Apps Script
+**https://hathanhhuong.github.io/happinut/**: GitHub Pages, tự cập nhật mỗi lần push lên nhánh `main`
+(xem `.github/workflows/deploy.yml`: chạy test → build → deploy; tab *Actions* trên GitHub để xem tiến trình).
 
-Vercel / GitHub Pages / Cloudflare Pages làm tương tự.
+URL Apps Script mặc định nằm trong `src/config.js`. Nếu deploy lại Apps Script ra URL mới thì sửa ở đó rồi push.
+
+Muốn dùng Netlify / Vercel / Cloudflare Pages thay thế: build command `npm run build`, thư mục `dist`
+(có thể đặt biến môi trường `VITE_API_URL` để ghi đè URL Apps Script).
 
 ---
 
