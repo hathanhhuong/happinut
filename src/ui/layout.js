@@ -4,7 +4,7 @@ import { cart } from '../cart.js';
 import { customer } from '../customer.js';
 import { DEMO_MODE } from '../config.js';
 import { computeTotals, formatMoney, MAX_QTY } from '../pricing.js';
-import { esc, productImage, toast, promoText, useProducts } from './components.js';
+import { esc, productImage, toast, promoText, useProducts, sizeSlot } from './components.js';
 import { miniLantern } from './tet.js';
 
 const NAV = [
@@ -268,6 +268,16 @@ function bindGlobal() {
     cb.classList.add('bump');
   });
 
+  // Bộ chọn số lượng ngay trên thẻ sản phẩm
+  document.addEventListener('click', (e) => {
+    const step = e.target.closest('[data-step]');
+    if (!step) return;
+    const slot = step.closest('.size-slot');
+    const { slot: id, size } = slot.dataset;
+    const cur = cart.items().find((i) => i.id === id && i.size === size)?.qty || 0;
+    cart.setQty(id, size, cur + Number(step.dataset.step));
+  });
+
   const drawer = document.querySelector('.drawer');
   drawer.addEventListener('click', (e) => {
     const q = e.target.closest('[data-qty]');
@@ -284,6 +294,18 @@ function bindGlobal() {
   window.addEventListener('cart:change', () => {
     updateCount();
     renderDrawer();
+    refreshSlots();
+  });
+}
+
+function refreshSlots() {
+  document.querySelectorAll('.size-slot').forEach((el) => {
+    const p = catalog?.products.find((x) => String(x.id) === el.dataset.slot);
+    if (!p) return;
+    const focused = el.contains(document.activeElement) ? document.activeElement.dataset.step : null;
+    el.outerHTML = sizeSlot(p, el.dataset.size);
+    // Giữ focus bàn phím sau khi vẽ lại
+    if (focused) document.querySelector(`.size-slot[data-slot="${CSS.escape(p.id)}"][data-size="${el.dataset.size}"] [data-step="${focused}"]`)?.focus();
   });
 }
 

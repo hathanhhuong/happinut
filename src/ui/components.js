@@ -1,4 +1,5 @@
-import { formatMoney, unitPrice, availablePacks, indexProducts, voucherLabel, voucherType, SIZES, foldText } from '../pricing.js';
+import { formatMoney, unitPrice, availablePacks, indexProducts, voucherLabel, voucherType, SIZES, foldText, MAX_QTY } from '../pricing.js';
+import { cart } from '../cart.js';
 import IMAGES from '../data/images.json';
 
 let byId = {};
@@ -117,6 +118,31 @@ export function isSoldOut(p, size) {
   return (left !== null && left <= 0) || unitPrice(p, size) <= 0;
 }
 
+/** Ô chọn 1 size trên thẻ sản phẩm: chưa có trong giỏ → nút "+ 250g"; đã có → bộ chọn số lượng − n +. */
+export function sizeSlot(p, s) {
+  const id = String(p.id);
+  const out = isSoldOut(p, s);
+  const price = out ? 'Hết hàng' : formatMoney(unitPrice(p, s));
+  const qty = out ? 0 : cart.items().find((i) => i.id === id && i.size === s)?.qty || 0;
+  const attrs = `class="size-slot" data-slot="${esc(id)}" data-size="${s}"`;
+  if (!qty) {
+    return `<div ${attrs}><button class="size-add" data-add="${esc(id)}" data-size="${s}" ${out ? 'disabled' : ''} title="Thêm gói ${s}g vào giỏ">
+      <span class="size-add-label">${s}g</span>
+      <span class="size-add-price">${price}</span>
+    </button></div>`;
+  }
+  const left = packsLeft(p, s);
+  const max = Math.min(MAX_QTY, left ?? MAX_QTY);
+  return `<div ${attrs}><div class="size-step">
+    <span class="size-step-label">${s}g · ${price}</span>
+    <div class="size-step-ctrl">
+      <button type="button" data-step="-1" aria-label="Bớt 1 gói ${s}g">−</button>
+      <b aria-live="polite">${qty}</b>
+      <button type="button" data-step="1" aria-label="Thêm 1 gói ${s}g" ${qty >= max ? 'disabled' : ''}>+</button>
+    </div>
+  </div></div>`;
+}
+
 export function productCard(p) {
   const url = `product.html?id=${encodeURIComponent(p.id)}`;
   const sizes = sizesOf(p);
@@ -125,13 +151,7 @@ export function productCard(p) {
     isOnSale(p) ? '<span class="badge badge-sale">Giảm giá</span>' : '',
     allOut ? '<span class="badge badge-out">Hết hàng</span>' : '',
   ].join('');
-  const buttons = sizes.map((s) => {
-    const out = isSoldOut(p, s);
-    return `<button class="size-add" data-add="${esc(p.id)}" data-size="${s}" ${out ? 'disabled' : ''} title="Thêm gói ${s}g vào giỏ">
-      <span class="size-add-label">${s}g</span>
-      <span class="size-add-price">${out ? 'Hết hàng' : formatMoney(unitPrice(p, s))}</span>
-    </button>`;
-  }).join('');
+  const buttons = sizes.map((s) => sizeSlot(p, s)).join('');
   return `<article class="card">
     <a href="${url}" class="card-media">${productImage(p)}<div class="badges">${badges}</div></a>
     <div class="card-body">
