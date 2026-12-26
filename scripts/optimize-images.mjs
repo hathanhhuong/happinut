@@ -47,7 +47,7 @@ async function convert(srcDir, outDir, { hero = false } = {}) {
 console.log('Ảnh sản phẩm (photos/):');
 const products = await convert(join(root, 'photos'), join(root, 'public/images/products'));
 const unknown = products.filter((id) => !knownIds.has(id));
-if (unknown.length) console.warn(`  ⚠ Không khớp mã sản phẩm nào: ${unknown.join(', ')} — đổi tên file theo mã (VD: mac-ca.jpg)`);
+if (unknown.length) console.log(`  ℹ Không có trong dữ liệu demo: ${unknown.join(', ')} (bình thường nếu Sheet thật có các mã này; nếu không, đổi tên file theo mã sản phẩm)`);
 console.log('Ảnh mẫu theo danh mục (photos/stock/):');
 const stock = await convert(join(root, 'photos/stock'), join(root, 'public/images/stock'), { hero: true });
 

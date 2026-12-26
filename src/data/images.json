@@ -1,5 +1,17 @@
 {
-  "products": [],
+  "products": [
+    "banh-dong-tien-mix-hat",
+    "banh-hoa-hanh-nhan",
+    "banh-hoa-hat-dieu",
+    "banh-thuyen-hanh-nhan",
+    "dieu-rang-muoi",
+    "hanh-nhan-bo",
+    "kho-ga-la-chanh",
+    "mac-ca",
+    "mix-5-loai-hat",
+    "oc-cho-do",
+    "xoai-say"
+  ],
   "stock": [
     "banh",
     "chia",
@@ -10,6 +22,7 @@
     "hat-bi",
     "hat-dieu",
     "hat-mix",
+    "ke-hat",
     "khoai-say",
     "mac-ca",
     "oc-cho",

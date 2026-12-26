@@ -466,3 +466,4 @@ body { font-family: var(--font); }
   .offer-card { min-width: 132px; padding: 10px 12px 8px; }
   .offer-card b { font-size: 0.95rem; }
 }
+.about-photo { width: 100%; height: auto; border-radius: 14px; margin: 8px 0 18px; box-shadow: 0 8px 20px rgba(107, 11, 16, 0.12); }
