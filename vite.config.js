@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
-const pages = ['index', 'shop', 'product', 'checkout', 'success', 'track', 'about', 'policy'];
+const pages = ['index', 'shop', 'product', 'checkout', 'success', 'track', 'about', 'policy', 'admin'];
 
 export default defineConfig({
   // GitHub Pages phục vụ web tại /happinut/ → workflow đặt BASE_PATH. Chạy local / Netlify thì là '/'.

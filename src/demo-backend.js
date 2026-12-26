@@ -45,9 +45,15 @@ function formatDate(d, tz, fmt) {
 
 export function createDemoBackend() {
   const store = new Map();
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch { /* dữ liệu hỏng → tạo lại */ }
-  if (saved) for (const [n, d] of Object.entries(saved)) store.set(n, d);
+  // Đọc lại trước mỗi yêu cầu: nhiều tab (web khách + admin) dùng chung một "Sheet" mà không ghi đè nhau
+  const load = () => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DB_KEY) || 'null'); } catch { /* dữ liệu hỏng → tạo lại */ }
+    store.clear();
+    if (saved) for (const [n, d] of Object.entries(saved)) store.set(n, d);
+    return Boolean(saved);
+  };
+  const saved = load();
   const save = () => localStorage.setItem(DB_KEY, JSON.stringify(Object.fromEntries(store)));
 
   const ss = chain({
@@ -91,8 +97,8 @@ export function createDemoBackend() {
   if (!saved) { api.setup(); save(); }
 
   return {
-    get(params) { const r = api.doGet({ parameter: params }); save(); return r; },
-    post(body) { const r = api.doPost({ postData: { contents: JSON.stringify(body) } }); save(); return r; },
+    get(params) { load(); const r = api.doGet({ parameter: params }); save(); return r; },
+    post(body) { load(); const r = api.doPost({ postData: { contents: JSON.stringify(body) } }); save(); return r; },
   };
 }
 

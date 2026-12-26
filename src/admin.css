@@ -1,0 +1,80 @@
+/* Admin Dashboard — ưu tiên điện thoại */
+body.adm { background: #f6efe4; }
+.adm-login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.adm-login form { width: min(380px, 100%); }
+.adm-login h1 { font-size: 1.3rem; }
+.adm-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; background: var(--brown); color: var(--cream); position: sticky; top: 0; z-index: 20; }
+.adm-head b { font-size: 1.1rem; }
+.adm-head .muted { color: #e8d6bd; }
+.adm-head-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.adm-head .btn-outline, .adm-head .btn-ghost { color: var(--cream); border-color: #c9a57d; }
+.adm-head .btn-outline:hover, .adm-head .btn-ghost:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.adm-head .link-btn { color: #ffd28a; }
+.adm-tabs { display: flex; gap: 4px; overflow-x: auto; background: var(--cream); border-bottom: 1px solid var(--line); padding: 0 10px; position: sticky; top: 52px; z-index: 19; scrollbar-width: none; }
+.adm-tabs a { padding: 12px 12px; text-decoration: none; color: var(--ink); font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }
+.adm-tabs a.active { color: var(--caramel-d); border-color: var(--caramel); }
+.adm-main { width: min(1100px, 100% - 24px); margin: 16px auto 60px; }
+.adm-main h2 { font-size: 1.1rem; margin-top: 8px; }
+.btn-sm { padding: 6px 12px; font-size: 0.85rem; border-width: 1.5px; }
+.btn-good { background: var(--green); border-color: var(--green); }
+.btn-good:hover { background: #3f6629; border-color: #3f6629; }
+.danger { color: var(--red) !important; border-color: #e3a49c !important; }
+.danger-fill { background: var(--red); border-color: var(--red); }
+.pill { display: inline-block; background: var(--red); color: #fff; font-size: 0.72rem; font-weight: 700; border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
+.prow .pill, .ccard .pill { background: var(--green); }
+.plain { padding-left: 18px; margin: 0 0 8px; }
+.toolbar { margin-bottom: 4px; align-items: center; }
+.toolbar input[type="search"] { flex: 1; }
+
+/* Thẻ số liệu */
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.stat { background: var(--white); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink); border-left: 4px solid var(--line); }
+.stat.warn { border-left-color: var(--caramel); }
+.stat.good { border-left-color: var(--green); }
+.stat-label { font-size: 0.82rem; color: var(--muted); }
+.stat-value { font-size: 1.4rem; color: var(--brown); }
+
+/* Thẻ đơn */
+.ocard { background: var(--white); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin-bottom: 12px; border-left: 5px solid var(--line); }
+.ocard p { margin: 4px 0; }
+.ocard.st-1 { border-left-color: #e0a526; }
+.ocard.st-2 { border-left-color: #3b82f6; }
+.ocard.st-3 { border-left-color: var(--green); }
+.ocard.st-4 { border-left-color: #9ca3af; opacity: 0.85; }
+.ocard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.badge-st { font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--cream-2); color: var(--brown); }
+.ocard-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ocard details { margin-top: 8px; font-size: 0.88rem; }
+.ocard summary { cursor: pointer; color: var(--muted); }
+.note { background: #fff8e1; border-radius: 8px; padding: 4px 8px; }
+.history { white-space: pre-wrap; font-family: inherit; font-size: 0.82rem; color: var(--muted); background: var(--cream); border-radius: 8px; padding: 8px; margin: 8px 0 0; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; background: var(--cream); padding: 10px; border-radius: 10px; }
+.inline-form input { flex: 1; min-width: 180px; padding: 8px 10px; }
+.inline-form label { display: flex; gap: 8px; align-items: center; flex: 1; }
+
+table.mini { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 0.9rem; }
+table.mini td, table.mini th { padding: 6px 4px; border-bottom: 1px dashed var(--line); text-align: left; vertical-align: top; }
+table.mini th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+table.mini .num { text-align: right; white-space: nowrap; }
+table.wide { min-width: 100%; }
+.panel:has(table.wide) { overflow-x: auto; }
+
+/* Sản phẩm */
+.ptable { display: flex; flex-direction: column; gap: 8px; }
+.prow { background: var(--white); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); display: grid; grid-template-columns: 2fr 1.6fr 1fr auto; gap: 10px; align-items: center; }
+.prow.off { opacity: 0.6; }
+.prow-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .prow { grid-template-columns: 1fr 1fr; } .prow > div:first-child { grid-column: 1 / -1; } .prow-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+.pform fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+.row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; }
+@media (max-width: 760px) { .row4 { grid-template-columns: 1fr 1fr; } }
+.pform-img { max-width: 160px; border-radius: 10px; margin: -6px 0 14px; }
+.actions-row.left { justify-content: flex-start; }
+.chip-radio { border: 1.5px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; background: var(--white); font-size: 0.9rem; display: inline-flex; gap: 6px; align-items: center; }
+.chip-radio input { width: auto; accent-color: var(--caramel); }
+.chip-radio:has(input:checked) { border-color: var(--caramel); background: #fff4e3; }
+
+/* Khách hàng */
+.ccard { background: var(--white); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); display: grid; grid-template-columns: 2fr 1fr auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+@media (max-width: 760px) { .ccard { grid-template-columns: 1fr; } }
+.section-head select { width: auto; }

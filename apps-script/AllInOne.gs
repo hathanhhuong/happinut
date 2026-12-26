@@ -515,6 +515,11 @@ function updateOrder_(body) {
       o.delivery_date = fmtDate_(new Date(now.getTime() + lead * 86400000));
       setCell_(orders, o._row, 'delivery_date', o.delivery_date);
     }
+    if (next === 'Hoàn tất') {
+      // Ghi ngày giao thực tế (doanh thu được tính theo ngày này)
+      o.delivery_date = fmtDate_(now);
+      setCell_(orders, o._row, 'delivery_date', o.delivery_date);
+    }
     if (next === 'Huỷ') {
       const reason = safe_(body.cancel_reason, 200);
       if (!reason) return { ok: false, message: 'Vui lòng nhập lý do huỷ' };

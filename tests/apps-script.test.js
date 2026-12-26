@@ -246,6 +246,11 @@ test('admin: chuyển trạng thái đơn, ngày giao mặc định, huỷ thì 
   assert.equal(stockOf(env, 'granola'), 3000, 'hoàn lại 1000g');
   assert.equal(env.table('Stock_Transactions').at(-1).type, 'HOAN_DON');
   assert.match(env.admin('updateOrder', { order_id: order.order_id, status: 'Đã xác nhận' }).message, /Không thể chuyển/);
+  const second = env.post({ action: 'placeOrder', customer: atBuilding, items: [{ id: 'chia-uc', size: '250', qty: 1 }] }).order;
+  env.admin('updateOrder', { order_id: second.order_id, status: 'Đã xác nhận', delivery_date: '2099-01-01' });
+  env.admin('updateOrder', { order_id: second.order_id, status: 'Đang giao' });
+  const done = env.admin('updateOrder', { order_id: second.order_id, status: 'Hoàn tất' });
+  assert.notEqual(done.order.delivery_date, '2099-01-01', 'giao xong sớm → ghi ngày giao thực tế');
   const paid = env.admin('updateOrder', { order_id: order.order_id, paid: true });
   assert.equal(paid.order.paid, true);
   assert.equal(env.get({ action: 'track', id: order.order_id, phone: person.phone }).order.cancel_reason, 'Khách đổi ý');
