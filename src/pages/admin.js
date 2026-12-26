@@ -489,6 +489,8 @@ function reportsView() {
       ${stat('Giá vốn', formatMoney(t.cost))}
       ${stat('Đã giảm giá cho khách', formatMoney(t.discount))}
     </div>
+    ${r.pending.orders ? `<p class="notice small">📦 Còn <b>${r.pending.orders} đơn đang xử lý</b> (${formatMoney(r.pending.revenue)} tiền hàng) — chỉ được tính vào doanh thu khi bạn chuyển đơn sang <b>Hoàn tất</b> ở tab Đơn hàng.</p>` : ''}
+    ${r.noCost ? `<p class="notice small">⚠️ ${r.noCost} đơn hoàn tất chưa có giá vốn nên lãi gộp đang bằng doanh thu. Nhập <b>Giá vốn / kg</b> ở tab Sản phẩm (hoặc tổng tiền khi Nhập hàng ở tab Kho) để các đơn sau tính đúng.</p>` : ''}
     <p class="muted small">Lãi gộp = tiền hàng sau giảm giá − giá vốn (theo giá vốn lúc đặt). Phí ship thu được: ${formatMoney(t.shipping)} — trừ đi chi phí giao thực tế của bạn.</p>
     <section class="panel">
       <h2>Chi tiết ${ui.by === 'day' ? 'theo ngày' : 'theo tháng'}</h2>

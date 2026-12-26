@@ -61,3 +61,17 @@ test('báo cáo theo ngày/tháng, giá trị đơn TB, lãi gộp, top sản ph
   const m = report(orders, { by: 'month' });
   assert.deepEqual(m.rows.map((x) => [x.key, x.orders]), [['2026-12', 2], ['2026-11', 1]]);
 });
+
+test('báo cáo: đơn chưa hoàn tất hiện ở mục đang xử lý, không tính doanh thu', () => {
+  const orders = [
+    { status: 'Đã xác nhận', subtotal: 200000, discount: 0, delivery_date: '2026-12-27' },
+    { status: 'Chờ xác nhận', subtotal: 408000, discount: 30000 },
+    { status: 'Huỷ', subtotal: 999000, discount: 0 },
+    { status: 'Hoàn tất', subtotal: 100000, discount: 0, cost: 0, delivery_date: '2026-12-26' },
+  ];
+  const r = report(orders, {});
+  assert.equal(r.total.orders, 1);
+  assert.equal(r.total.revenue, 100000);
+  assert.deepEqual(r.pending, { orders: 2, revenue: 578000 });
+  assert.equal(r.noCost, 1);
+});

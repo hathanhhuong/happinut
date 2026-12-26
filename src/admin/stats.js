@@ -111,7 +111,13 @@ export function report(orders, { from = '', to = '', by = 'day' } = {}) {
     }
   }
   const finish = (r) => ({ ...r, aov: r.orders ? Math.round(r.revenue / r.orders) : 0, margin: r.revenue - r.cost });
+  // Đơn chưa giao xong (không lọc theo ngày): tiền sẽ vào doanh thu khi chuyển sang "Hoàn tất"
+  const open = orders.filter((o) => !['Hoàn tất', 'Huỷ'].includes(normalizeStatus(o.status)));
+  const pending = { orders: open.length, revenue: open.reduce((s, o) => s + goodsRevenue(o), 0) };
+  const noCost = done.filter((o) => !num(o.cost)).length;
   return {
+    pending,
+    noCost,
     rows: [...rows.values()].sort((a, b) => b.key.localeCompare(a.key)).map(finish),
     total: finish(total),
     top: [...top.values()].sort((a, b) => b.revenue - a.revenue),
