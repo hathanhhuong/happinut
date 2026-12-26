@@ -5,6 +5,7 @@
 import { readdirSync, mkdirSync, writeFileSync, existsSync, statSync, readFileSync } from 'node:fs';
 import { join, parse, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { DEMO_PRODUCTS } from '../src/demo-data.js';
 
@@ -68,12 +69,16 @@ console.log('Ảnh mẫu theo danh mục (photos/stock/):');
 const stock = await convert(join(root, 'photos/stock'), join(root, 'public/images/stock'), { hero: true });
 
 // Gộp với ảnh đã có sẵn trong public/ (máy khác không có photos/ vẫn giữ được danh sách)
-const list = (dir) => (existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)) : []);
+// Mỗi ảnh kèm mã băm nội dung → web gắn ?v=<mã> để trình duyệt tải lại ngay khi ảnh đổi
+const list = (dir) => (existsSync(dir)
+  ? Object.fromEntries(readdirSync(dir).filter((f) => f.endsWith('.webp')).sort()
+    .map((f) => [f.slice(0, -5), createHash('sha1').update(readFileSync(join(dir, f))).digest('hex').slice(0, 8)]))
+  : {});
 const manifest = {
-  products: list(join(root, 'public/images/products')).sort(),
-  stock: list(join(root, 'public/images/stock')).sort(),
+  products: list(join(root, 'public/images/products')),
+  stock: list(join(root, 'public/images/stock')),
 };
-const noPhoto = catalog.filter((p) => !p.image_url && !manifest.products.includes(String(p.id))).map((p) => `${p.id} (${p.name})`);
+const noPhoto = catalog.filter((p) => !p.image_url && !(String(p.id) in manifest.products)).map((p) => `${p.id} (${p.name})`);
 if (noPhoto.length) console.log(`  Sản phẩm chưa có ảnh riêng (đang dùng ảnh theo loại/ảnh tạm):\n    ${noPhoto.join('\n    ')}`);
 writeFileSync(join(root, 'src/data/images.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Xong: ${manifest.products.length} ảnh sản phẩm, ${manifest.stock.length} ảnh mẫu → src/data/images.json`);
+console.log(`Xong: ${Object.keys(manifest.products).length} ảnh sản phẩm, ${Object.keys(manifest.stock).length} ảnh mẫu → src/data/images.json`);

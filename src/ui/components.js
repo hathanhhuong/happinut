@@ -57,8 +57,13 @@ const STOCK_MATCH = [
   [/dieu/, 'hat-dieu'],
 ];
 const base = import.meta.env?.BASE_URL || '/';
-const hasProductPhoto = new Set(IMAGES.products);
-const hasStock = new Set(IMAGES.stock);
+// images.json: { products: { id: mã phiên bản }, stock: { loại: mã phiên bản } }
+const asMap = (x) => (Array.isArray(x) ? Object.fromEntries(x.map((k) => [k, ''])) : x || {});
+const productVer = asMap(IMAGES.products);
+const stockVer = asMap(IMAGES.stock);
+const hasProductPhoto = { has: (id) => id in productVer };
+const hasStock = { has: (k) => k in stockVer };
+const withVer = (url, v) => (v ? `${url}?v=${v}` : url);
 
 function stockKey(text) {
   const t = foldText(text);
@@ -69,13 +74,13 @@ function stockKey(text) {
 /** Ảnh hiển thị cho sản phẩm: link ảnh trong Sheet → ảnh thật trong repo → ảnh mẫu theo loại → null. */
 export function photoUrl(p) {
   if (p.image_url) return String(p.image_url);
-  if (hasProductPhoto.has(String(p.id))) return `${base}images/products/${p.id}.webp`;
+  if (hasProductPhoto.has(String(p.id))) return withVer(`${base}images/products/${p.id}.webp`, productVer[String(p.id)]);
   const key = stockKey(p.name) || stockKey(p.category);
-  return key ? `${base}images/stock/${key}.webp` : null;
+  return key ? withVer(`${base}images/stock/${key}.webp`, stockVer[key]) : null;
 }
 
 export function stockPhoto(key) {
-  return hasStock.has(key) ? `${base}images/stock/${key}.webp` : null;
+  return hasStock.has(key) ? withVer(`${base}images/stock/${key}.webp`, stockVer[key]) : null;
 }
 
 /** Ảnh sản phẩm; chưa có ảnh nào thì vẽ ảnh tạm theo danh mục. */

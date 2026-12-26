@@ -1,32 +1,32 @@
 {
-  "products": [
-    "banh-dong-tien-mix-hat",
-    "banh-hoa-hanh-nhan",
-    "banh-hoa-hat-dieu",
-    "banh-thuyen-hanh-nhan",
-    "dieu-muoi-xep-hoa",
-    "dieu-rang-muoi",
-    "granola-mix-6-loai-hat",
-    "hanh-nhan-bo",
-    "kho-ga-la-chanh",
-    "mac-ca",
-    "oc-cho-do",
-    "xoai-say"
-  ],
-  "stock": [
-    "banh",
-    "chia",
-    "combo",
-    "de-cuoi",
-    "granola",
-    "hanh-nhan",
-    "hat-bi",
-    "hat-dieu",
-    "hat-mix",
-    "ke-hat",
-    "khoai-say",
-    "mac-ca",
-    "oc-cho",
-    "xoai-say"
-  ]
+  "products": {
+    "banh-dong-tien-mix-hat": "c149d06b",
+    "banh-hoa-hanh-nhan": "cf467b00",
+    "banh-hoa-hat-dieu": "2d7f5930",
+    "banh-thuyen-hanh-nhan": "725944d9",
+    "dieu-muoi-xep-hoa": "c60459cc",
+    "dieu-rang-muoi": "f1d42c85",
+    "granola-mix-6-loai-hat": "4937d925",
+    "hanh-nhan-bo": "778b12f0",
+    "kho-ga-la-chanh": "126fc4e9",
+    "mac-ca": "421b5813",
+    "oc-cho-do": "7067e0bc",
+    "xoai-say": "09a64274"
+  },
+  "stock": {
+    "banh": "5ab6af04",
+    "chia": "20610c0d",
+    "combo": "0635a463",
+    "de-cuoi": "702dd354",
+    "granola": "3830162f",
+    "hanh-nhan": "e173772c",
+    "hat-bi": "0eb12fca",
+    "hat-dieu": "90e4c7b3",
+    "hat-mix": "0a6396d3",
+    "ke-hat": "b56d44a3",
+    "khoai-say": "f2f50a99",
+    "mac-ca": "421b5813",
+    "oc-cho": "db9f3e16",
+    "xoai-say": "1de396b3"
+  }
 }
