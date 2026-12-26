@@ -4,7 +4,7 @@ import { cart } from '../cart.js';
 import { customer } from '../customer.js';
 import { DEMO_MODE } from '../config.js';
 import { computeTotals, formatMoney, MAX_QTY } from '../pricing.js';
-import { esc, productImage, toast, promoText, useProducts, sizeSlot } from './components.js';
+import { esc, productImage, toast, useProducts, sizeSlot } from './components.js';
 import { miniLantern } from './tet.js';
 
 const NAV = [
@@ -20,7 +20,6 @@ let catalog = null;
 function headerHtml(active) {
   const links = NAV.map(([key, href, label]) => `<a href="${href}" class="${key === active ? 'active' : ''}">${label}</a>`).join('');
   return `
-    <div class="promo-bar" id="promo-bar" hidden></div>
     ${DEMO_MODE ? '<div class="demo-bar">Chế độ DEMO: dữ liệu mẫu, đơn hàng chỉ lưu trên trình duyệt này.</div>' : ''}
     <header class="site-header">
       <div class="container header-inner">
@@ -335,11 +334,6 @@ export async function initLayout(active) {
   if (s.zalo) {
     document.body.insertAdjacentHTML('beforeend',
       `<a class="zalo-float" href="https://zalo.me/${esc(String(s.zalo).replace(/\D/g, ''))}" target="_blank" rel="noopener" aria-label="Chat Zalo với shop">Zalo</a>`);
-  }
-  if (catalog.promos?.length) {
-    const bar = document.getElementById('promo-bar');
-    bar.innerHTML = catalog.promos.map(promoText).join('<span class="dot">•</span>');
-    bar.hidden = false;
   }
   renderDrawer();
   return catalog;

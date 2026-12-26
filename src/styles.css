@@ -452,3 +452,17 @@ body { font-family: var(--font); }
 .totals .grand { color: var(--brown); }
 .order-id { color: var(--caramel); }
 .credits { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; } .credits summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+
+/* Thẻ ưu đãi nhỏ gọn, trên điện thoại xếp 1 hàng vuốt ngang */
+.offer-cards { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 6px; }
+.offer-cards::-webkit-scrollbar { display: none; }
+.offer-card { flex: 0 0 auto; min-width: 150px; max-width: 220px; padding: 12px 14px 10px; gap: 0; border-radius: 10px; box-shadow: 0 4px 10px rgba(158, 14, 20, 0.2); }
+.offer-card::before { inset: 4px; border-radius: 7px; }
+.offer-card::after { top: -22px; width: 46px; height: 30px; }
+.offer-card b { font-size: 1.02rem; line-height: 1.25; }
+.offer-card span { font-size: 0.8rem; }
+.offer-card small { font-size: 0.72rem; }
+@media (max-width: 640px) {
+  .offer-card { min-width: 132px; padding: 10px 12px 8px; }
+  .offer-card b { font-size: 0.95rem; }
+}
