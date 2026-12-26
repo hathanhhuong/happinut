@@ -419,6 +419,8 @@ function admin_(body) {
     case 'admin.updateOrder': return withLock_(function () { return updateOrder_(body); });
     case 'admin.saveProduct': return withLock_(function () { return saveProduct_(body.product || {}, Boolean(body.isNew)); });
     case 'admin.stockMove': return withLock_(function () { return stockMove_(body); });
+    case 'admin.uploadImage': return withLock_(function () { return uploadImage_(body); });
+    case 'admin.syncImages': return withLock_(syncDriveImages_);
     default: return { ok: false, message: 'Yêu cầu không hợp lệ' };
   }
 }
@@ -597,6 +599,76 @@ function saveProduct_(input, isNew) {
   if (existing) products.sheet.getRange(existing._row, 1, 1, products.headers.length).setValues([values]);
   else products.sheet.getRange(products.sheet.getLastRow() + 1, 1, 1, products.headers.length).setValues([values]);
   return { ok: true, product: clean_(row) };
+}
+
+const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+const IMAGE_FOLDER_NAME = 'Happinut – Ảnh sản phẩm';
+
+/** Lưu ảnh sản phẩm vào Google Drive (ai có link đều xem được) và ghi image_url. */
+function uploadImage_(body) {
+  const products = readTable_(SHEETS.products);
+  const p = findRow_(products.rows, 'id', body.product_id);
+  if (!p) return { ok: false, message: 'Không tìm thấy sản phẩm' };
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(body.dataUrl || ''));
+  if (!m) return { ok: false, message: 'Chỉ nhận ảnh JPEG, PNG hoặc WebP' };
+  if (m[2].length * 0.75 > IMAGE_MAX_BYTES + 3) return { ok: false, message: 'Ảnh quá lớn (tối đa 3MB)' };
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, message: 'Ảnh quá lớn (tối đa 3MB)' };
+  const name = p.id + '-' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmm') + '.' + IMAGE_TYPES[m[1]];
+  const file = imageFolder_().createFile(Utilities.newBlob(bytes, m[1], name));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const url = driveImageUrl_(file);
+  setCell_(products, p._row, 'image_url', url);
+  return { ok: true, image_url: url };
+}
+
+/**
+ * Lấy ảnh từ thư mục Drive: file đặt tên theo mã sản phẩm (VD "mac-ca.jpg", "mac-ca-2.png")
+ * được gắn vào sản phẩm đó. Nhiều ảnh cùng mã thì lấy ảnh sửa gần nhất.
+ */
+function syncDriveImages_() {
+  const products = readTable_(SHEETS.products);
+  const ids = products.rows.map(function (p) { return String(p.id); })
+    .sort(function (a, b) { return b.length - a.length; }); // mã dài trước: "mix-5-hat" trước "mix"
+  const best = {};
+  const unmatched = [];
+  const files = imageFolder_().getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (!IMAGE_TYPES[f.getMimeType()]) continue;
+    const name = foldText(f.getName().replace(/\.[^.]+$/, '')).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const id = ids.filter(function (x) { return name === x || name.indexOf(x + '-') === 0; })[0];
+    if (!id) { unmatched.push(f.getName()); continue; }
+    const t = f.getLastUpdated().getTime();
+    if (!best[id] || t > best[id].t) best[id] = { file: f, t: t };
+  }
+  const updated = [];
+  Object.keys(best).forEach(function (id) {
+    const file = best[id].file;
+    const url = driveImageUrl_(file);
+    const p = findRow_(products.rows, 'id', id);
+    if (String(p.image_url) === url) return;
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    setCell_(products, p._row, 'image_url', url);
+    updated.push(id);
+  });
+  return { ok: true, updated: updated, matched: Object.keys(best).length, unmatched: unmatched };
+}
+
+function driveImageUrl_(file) {
+  return 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200';
+}
+
+function imageFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('IMAGE_FOLDER_ID');
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* thư mục đã bị xoá → tạo lại */ }
+  }
+  const folder = DriveApp.createFolder(IMAGE_FOLDER_NAME);
+  props.setProperty('IMAGE_FOLDER_ID', folder.getId());
+  return folder;
 }
 
 function stockMove_(body) {

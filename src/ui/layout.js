@@ -5,6 +5,7 @@ import { customer } from '../customer.js';
 import { DEMO_MODE } from '../config.js';
 import { computeTotals, formatMoney, MAX_QTY } from '../pricing.js';
 import { esc, productImage, toast, promoText, useProducts } from './components.js';
+import { miniLantern } from './tet.js';
 
 const NAV = [
   ['home', 'index.html', 'Trang chủ'],
@@ -24,7 +25,7 @@ function headerHtml(active) {
     <header class="site-header">
       <div class="container header-inner">
         <button class="icon-btn nav-toggle" aria-label="Mở menu" aria-expanded="false">☰</button>
-        <a href="index.html" class="logo"><span class="logo-mark">🥜</span><span>Happinut</span></a>
+        <a href="index.html" class="logo"><span class="logo-mark">🥜</span><span>Happinut</span>${miniLantern}</a>
         <nav class="main-nav" id="main-nav">${links}</nav>
         <button class="icon-btn cart-btn" aria-label="Mở giỏ hàng">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>

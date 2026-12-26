@@ -1,4 +1,5 @@
-import { formatMoney, unitPrice, availablePacks, indexProducts, voucherLabel, voucherType, SIZES } from '../pricing.js';
+import { formatMoney, unitPrice, availablePacks, indexProducts, voucherLabel, voucherType, SIZES, foldText } from '../pricing.js';
+import IMAGES from '../data/images.json';
 
 let byId = {};
 /** Ghi nhớ toàn bộ danh mục để tính tồn kho combo (combo trừ kho của sản phẩm thành phần). */
@@ -36,11 +37,57 @@ function hue(str) {
   return 20 + (h % 40); // tông vàng-cam-nâu ấm
 }
 
-/** Ảnh sản phẩm; nếu chưa có image_url thì vẽ ảnh tạm theo danh mục. */
+// Ảnh mẫu theo loại hạt (public/images/stock/<loại>.webp), dò theo tên rồi theo danh mục.
+// Thứ tự quan trọng: "mix" và "combo" đứng trước để "Mix 5 loại hạt điều…" không bị nhận là hạt điều.
+const STOCK_MATCH = [
+  [/combo|hop qua|qua tet/, 'combo'],
+  [/\bmix\b|thap cam/, 'hat-mix'],
+  [/granola/, 'granola'],
+  [/\bbanh\b/, 'banh'],
+  [/mac ca/, 'mac-ca'],
+  [/oc cho/, 'oc-cho'],
+  [/hanh nhan/, 'hanh-nhan'],
+  [/de cuoi/, 'de-cuoi'],
+  [/huong duong/, 'huong-duong'],
+  [/\bchia\b/, 'chia'],
+  [/\bbi\b/, 'hat-bi'],
+  [/xoai/, 'xoai-say'],
+  [/khoai/, 'khoai-say'],
+  [/dieu/, 'hat-dieu'],
+];
+const base = import.meta.env?.BASE_URL || '/';
+const hasProductPhoto = new Set(IMAGES.products);
+const hasStock = new Set(IMAGES.stock);
+
+function stockKey(text) {
+  const t = foldText(text);
+  const hit = STOCK_MATCH.find(([re, key]) => re.test(t) && hasStock.has(key));
+  return hit ? hit[1] : null;
+}
+
+/** Ảnh hiển thị cho sản phẩm: link ảnh trong Sheet → ảnh thật trong repo → ảnh mẫu theo loại → null. */
+export function photoUrl(p) {
+  if (p.image_url) return String(p.image_url);
+  if (hasProductPhoto.has(String(p.id))) return `${base}images/products/${p.id}.webp`;
+  const key = stockKey(p.name) || stockKey(p.category);
+  return key ? `${base}images/stock/${key}.webp` : null;
+}
+
+export function stockPhoto(key) {
+  return hasStock.has(key) ? `${base}images/stock/${key}.webp` : null;
+}
+
+/** Ảnh sản phẩm; chưa có ảnh nào thì vẽ ảnh tạm theo danh mục. */
 export function productImage(p, cls = '') {
-  if (p.image_url) {
-    return `<img class="pimg ${cls}" src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" />`;
-  }
+  const url = photoUrl(p);
+  const ph = placeholder(p, cls);
+  if (!url) return ph;
+  // Link hỏng (VD ảnh Drive bị xoá) → thay bằng ảnh tạm
+  return `<img class="pimg ${cls}" src="${esc(url)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="600" height="450"
+    onerror="this.outerHTML=this.nextElementSibling.innerHTML"/><template>${ph}</template>`;
+}
+
+function placeholder(p, cls) {
   const h = hue(p.category || p.name);
   return `<div class="pimg pimg-ph ${cls}" style="--h:${h}" role="img" aria-label="${esc(p.name)}">
     <span class="pimg-icon">${CATEGORY_ICON[p.category] || '🥜'}</span>

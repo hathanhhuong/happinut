@@ -8,9 +8,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"tests/*.test.js\"",
-    "build:gs": "node scripts/build-gs.mjs"
+    "build:gs": "node scripts/build-gs.mjs",
+    "images": "node scripts/optimize-images.mjs"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "vite": "^8.4.6"
   }
 }

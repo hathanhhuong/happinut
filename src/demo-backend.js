@@ -71,11 +71,16 @@ export function createDemoBackend() {
     remove(k) { const c = readCache(); delete c[k]; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); },
   };
 
+  const demoFolder = {
+    getId: () => 'demo-folder',
+    getFiles: () => ({ hasNext: () => false, next: () => null }),
+    createFile: (blob) => ({ getId: () => 'demo', setSharing: () => {}, dataUrl: blob.dataUrl }),
+  };
   const mocks = {
     SpreadsheetApp: chain({ getActive: () => ss, flush: () => {} }),
     CacheService: { getScriptCache: () => cache },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'ADMIN_PASSWORD' ? DEMO_ADMIN_PASSWORD : null) }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'ADMIN_PASSWORD' ? DEMO_ADMIN_PASSWORD : null), setProperty: () => {} }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => JSON.parse(s) }) },
     Utilities: {
       formatDate,
@@ -84,6 +89,13 @@ export function createDemoBackend() {
       Charset: { UTF_8: 'utf8' },
       // Bản demo chỉ cần so sánh bằng nhau, không cần băm thật
       computeDigest: (alg, s) => [...String(s)].map((ch) => ch.charCodeAt(0)),
+      base64Decode: (b64) => ({ length: Math.floor(b64.length * 0.75), b64 }),
+      newBlob: (bytes, type) => ({ dataUrl: `data:${type};base64,${bytes.b64}` }),
+    },
+    // Demo: "Drive" giữ ảnh dạng data URL ngay trong Sheet giả
+    DriveApp: {
+      Access: { ANYONE_WITH_LINK: 'anyone' }, Permission: { VIEW: 'view' },
+      getFolderById: () => demoFolder, createFolder: () => demoFolder,
     },
     MailApp: { sendEmail: () => {} },
     Session: { getActiveUser: () => ({ getEmail: () => '' }) },
@@ -92,7 +104,7 @@ export function createDemoBackend() {
   const shared = { ...pricing, ...demoData };
   const names = [...Object.keys(mocks), ...Object.keys(shared)];
   // eslint-disable-next-line no-new-func
-  const factory = new Function(...names, `${codeGs}\n;return { setup, doGet, doPost };`);
+  const factory = new Function(...names, `${codeGs}\n;driveImageUrl_ = (file) => file.dataUrl;\nreturn { setup, doGet, doPost };`);
   const api = factory(...Object.values(mocks), ...Object.values(shared));
   if (!saved) { api.setup(); save(); }
 

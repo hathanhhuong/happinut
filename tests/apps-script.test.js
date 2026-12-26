@@ -49,6 +49,23 @@ function makeEnv() {
   const mails = [];
   const cache = new Map();
   const props = new Map();
+  const files = [];
+  const folders = [];
+  const folder = {
+    getId: () => 'f1',
+    getFiles: () => {
+      const list = files.map((f) => ({
+        getName: () => f.name ?? f.blob.name, getMimeType: () => f.mime ?? f.blob.type, getId: () => f.id,
+        getLastUpdated: () => new Date(f.updated ?? 0), setSharing: (a, p) => { f.sharing = [a, p]; },
+      }));
+      return { hasNext: () => list.length > 0, next: () => list.shift() };
+    },
+    createFile: (blob) => {
+      const f = { id: 'file' + (files.length + 1), blob, sharing: null };
+      files.push(f);
+      return { getId: () => f.id, setSharing: (a, p) => { f.sharing = [a, p]; } };
+    },
+  };
   const ss = chain({
     getSheetByName: (n) => sheets.get(n) || null,
     insertSheet: (n) => { const s = makeSheet(n); sheets.set(n, s); return s; },
@@ -60,14 +77,21 @@ function makeEnv() {
     SpreadsheetApp: chain({ getActive: () => ss, flush: () => {} }),
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => ({ body: JSON.parse(s) }) }) },
     Utilities: {
       formatDate,
       getUuid: () => randomUUID(),
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
+      base64Decode: (b64) => [...Buffer.from(b64, 'base64')],
+      newBlob: (bytes, type, name) => ({ bytes, type, name }),
       computeDigest: (alg, s) => [...createHash('sha256').update(s, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
+    },
+    DriveApp: {
+      Access: { ANYONE_WITH_LINK: 'anyone' }, Permission: { VIEW: 'view' },
+      getFolderById: (id) => { if (id !== 'f1') throw new Error('not found'); return folder; },
+      createFolder: (name) => { folders.push(name); return folder; },
     },
     MailApp: { sendEmail: (m) => mails.push(m) },
     Session: { getActiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
@@ -82,7 +106,7 @@ function makeEnv() {
     return rows.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]])));
   };
   return {
-    sheets, mails, api, props, cache, table,
+    sheets, mails, api, props, cache, table, files, folders,
     get: (params) => api.doGet({ parameter: params }).body,
     post: (body) => api.doPost({ postData: { contents: JSON.stringify(body) } }).body,
   };
@@ -325,4 +349,58 @@ test('chặn công thức trong dữ liệu khách', () => {
   const [o] = env.table('Orders');
   assert.equal(o.name, `'=HYPERLINK("x")`);
   assert.equal(o.tower, "'+A");
+});
+
+test('admin.uploadImage: cần đăng nhập, chặn file sai, lưu Drive và ghi image_url', () => {
+  const env = makeEnv();
+  env.api.setup();
+  env.props.set('ADMIN_PASSWORD', 'secret');
+  const png = 'data:image/png;base64,' + Buffer.from('fake-png-bytes').toString('base64');
+  assert.equal(env.post({ action: 'admin.uploadImage', token: 'x', product_id: 'mac-ca', dataUrl: png }).code, 'AUTH');
+  const { token } = env.post({ action: 'admin.login', password: 'secret' });
+  const up = (extra) => env.post({ action: 'admin.uploadImage', token, product_id: 'mac-ca', dataUrl: png, ...extra });
+  assert.equal(up({ dataUrl: 'data:text/html;base64,PGI+' }).ok, false);
+  assert.equal(up({ dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }).ok, false);
+  assert.equal(up({ product_id: 'khong-co' }).ok, false);
+  const big = 'data:image/jpeg;base64,' + 'A'.repeat(4 * 1024 * 1024 + 8);
+  assert.match(up({ dataUrl: big }).message, /3MB/);
+  assert.equal(env.files.length, 0);
+
+  const r = up();
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.image_url, 'https://lh3.googleusercontent.com/d/file1=w1200');
+  assert.equal(env.files[0].blob.type, 'image/png');
+  assert.match(env.files[0].blob.name, /^mac-ca-\d{8}-\d{4}\.png$/);
+  assert.deepEqual(env.files[0].sharing, ['anyone', 'view']);
+  assert.equal(env.props.get('IMAGE_FOLDER_ID'), 'f1');
+  assert.equal(env.folders.length, 1);
+  assert.equal(env.table('Products').find((p) => p.id === 'mac-ca').image_url, r.image_url);
+  assert.equal(env.get({ action: 'catalog' }).products.find((p) => p.id === 'mac-ca').image_url, r.image_url);
+  up();
+  assert.equal(env.folders.length, 1, 'dùng lại thư mục đã lưu');
+});
+
+test('admin.syncImages: ghép ảnh trong thư mục Drive theo tên file', () => {
+  const env = makeEnv();
+  env.api.setup();
+  env.props.set('ADMIN_PASSWORD', 'secret');
+  env.props.set('IMAGE_FOLDER_ID', 'f1');
+  const { token } = env.post({ action: 'admin.login', password: 'secret' });
+  env.files.push(
+    { id: 'a', name: 'Mac Ca.JPG', mime: 'image/jpeg', updated: 1 },
+    { id: 'b', name: 'mac-ca-moi.png', mime: 'image/png', updated: 5 }, // mới hơn → được chọn
+    { id: 'c', name: 'mix-5-hat.webp', mime: 'image/webp', updated: 1 },
+    { id: 'd', name: 'hanh-nhan-bo.pdf', mime: 'application/pdf', updated: 1 },
+    { id: 'e', name: 'anh-tet.jpg', mime: 'image/jpeg', updated: 1 },
+  );
+  const r = env.post({ action: 'admin.syncImages', token });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual([...r.updated].sort(), ['mac-ca', 'mix-5-hat']);
+  assert.deepEqual([...r.unmatched], ['anh-tet.jpg']);
+  const img = (id) => env.table('Products').find((p) => p.id === id).image_url;
+  assert.equal(img('mac-ca'), 'https://lh3.googleusercontent.com/d/b=w1200');
+  assert.equal(img('mix-5-hat'), 'https://lh3.googleusercontent.com/d/c=w1200');
+  assert.equal(img('hanh-nhan-bo'), '');
+  assert.deepEqual(env.files[1].sharing, ['anyone', 'view']);
+  assert.equal(env.post({ action: 'admin.syncImages', token }).updated.length, 0, 'chạy lại không đổi gì');
 });

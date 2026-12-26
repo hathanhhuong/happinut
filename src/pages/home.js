@@ -1,7 +1,15 @@
 import { initLayout } from '../ui/layout.js';
-import { esc, productCard } from '../ui/components.js';
+import { lanterns, plumBranch } from '../ui/tet.js';
+import { esc, productCard, stockPhoto } from '../ui/components.js';
 import { activeZones, formatMoney, isTrue, num, parseCombo, voucherLabel } from '../pricing.js';
 
+const hero = document.getElementById('hero');
+hero.insertAdjacentHTML('afterbegin', `<div class="hero-deco" aria-hidden="true">${plumBranch}${lanterns}</div>`);
+const heroPhoto = stockPhoto('hero-tet');
+if (heroPhoto) {
+  hero.style.setProperty('--hero-photo', `url("${heroPhoto}")`);
+  hero.classList.add('has-photo');
+}
 const { products, promos = [], zones = [] } = await initLayout('home');
 const bySort = (a, b) => (Number(a.sort) || 999) - (Number(b.sort) || 999);
 const isCombo = (p) => p.category === 'Combo' || parseCombo(p).length > 0;

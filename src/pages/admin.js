@@ -288,8 +288,10 @@ function productsView() {
     ${ui.product ? productForm(ui.product) : ''}
     <div class="toolbar">
       <input type="search" data-q="productQuery" placeholder="Tìm sản phẩm…" value="${esc(ui.productQuery)}" />
+      <button class="btn btn-ghost" data-sync-images title="Lấy ảnh đặt tên theo mã sản phẩm trong thư mục Google Drive">🖼️ Lấy ảnh từ Drive</button>
       <button class="btn" data-new-product>＋ Thêm sản phẩm</button>
     </div>
+    ${ui.syncNote ? `<p class="notice small">${ui.syncNote}</p>` : ''}
     <div id="list">${productList()}</div>`;
 }
 
@@ -341,8 +343,16 @@ function productForm(p) {
       ${field('price_500', 'Giá 500g', 'type="number" min="0" step="1" placeholder="0 = không bán"')}
       ${field('sale_500', 'Giá sale 500g', 'type="number" min="0" step="1"')}
     </div>
-    <label class="field"><span class="label">Link ảnh (https://…)</span><input name="image_url" value="${v('image_url')}" type="url" placeholder="Dán link ảnh, VD từ Google Drive (chia sẻ công khai)" /></label>
-    ${p.image_url ? `<img class="pform-img" src="${v('image_url')}" alt="" />` : ''}
+    <div class="pform-photo">
+      <img class="pform-img" src="${v('image_url')}" alt="" ${p.image_url ? '' : 'hidden'} />
+      <div class="pform-photo-body">
+        ${isNew
+          ? '<p class="muted small">Tạo sản phẩm xong, mở lại để tải ảnh lên.</p>'
+          : `<label class="btn btn-ghost btn-sm upload-btn">📷 Tải ảnh lên<input type="file" accept="image/jpeg,image/png,image/webp" data-upload hidden /></label>
+             <span class="muted small" data-upload-status>Chụp hoặc chọn ảnh, tự thu nhỏ trước khi gửi.</span>`}
+        <label class="field"><span class="label">Hoặc dán link ảnh (https://…)</span><input name="image_url" value="${v('image_url')}" type="url" placeholder="Để trống = dùng ảnh mẫu theo danh mục" /></label>
+      </div>
+    </div>
     ${field('short_desc', 'Mô tả ngắn (hiện ở thẻ sản phẩm)', 'maxlength="160"')}
     <label class="field"><span class="label">Mô tả chi tiết</span><textarea name="description" rows="3">${v('description')}</textarea></label>
     <div class="row2">
@@ -377,6 +387,8 @@ function readProductForm(form) {
   ['id', 'name', 'category', 'sort', 'price_250', 'sale_250', 'price_500', 'sale_500', 'image_url', 'short_desc', 'description',
     'ingredients', 'nutrition', 'shelf_life', 'combo_items', 'cost_per_kg', 'low_stock_g', 'reorder_g'].forEach((k) => { out[k] = f[k].value.trim(); });
   ['active', 'featured', 'track_stock'].forEach((k) => { out[k] = f[k].checked; });
+  // Không gửi lại ảnh nếu không đổi (ảnh đã tải lên được lưu sẵn ở server)
+  if (out.image_url === String(ui.product?.image_url ?? '')) delete out.image_url;
   return out;
 }
 
@@ -513,6 +525,16 @@ app.addEventListener('click', async (e) => {
   const paid = t.closest('[data-paid]');
   if (paid) return updateOrder(btn, { order_id: paid.dataset.id, paid: paid.dataset.paid === '1' }, 'Đã cập nhật thanh toán');
 
+  if (t.closest('[data-sync-images]')) {
+    return run(btn, async () => {
+      const r = await call('syncImages');
+      const name = (id) => esc(productById(id)?.name || id);
+      ui.syncNote = (r.updated.length ? `Đã cập nhật ảnh: ${r.updated.map(name).join(', ')}.` : `Không có ảnh mới (${r.matched} sản phẩm đã có ảnh từ Drive).`)
+        + (r.unmatched.length ? ` Không khớp mã sản phẩm nào: ${r.unmatched.map(esc).join(', ')} — đổi tên file theo mã (VD: mac-ca.jpg).` : '');
+      if (r.updated.length) { await load(); clearCatalogCache(); }
+      render();
+    }, 'Đã kiểm tra thư mục ảnh');
+  }
   if (t.closest('[data-new-product]')) { ui.product = { _new: true }; render(); window.scrollTo(0, 0); return; }
   const ep = t.closest('[data-edit-product]');
   if (ep) { ui.product = { ...productById(ep.dataset.editProduct) }; render(); window.scrollTo(0, 0); return; }
@@ -579,8 +601,55 @@ app.addEventListener('input', (e) => {
   if (key === 'customerQuery') list.innerHTML = customerList();
 });
 
+/** Thu nhỏ ảnh về tối đa 1200px, xuất JPEG (~150–400KB). */
+async function shrinkImage(file, max = 1200) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Chỉ nhận ảnh JPEG, PNG hoặc WebP');
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; // nền trắng cho ảnh PNG trong suốt
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+async function uploadPhoto(input) {
+  const file = input.files?.[0];
+  const p = ui.product;
+  if (!file || !p || p._new) return;
+  const form = input.closest('form');
+  const status = form.querySelector('[data-upload-status]');
+  const label = input.closest('label');
+  label.classList.add('loading');
+  status.textContent = 'Đang tải ảnh lên…';
+  try {
+    const dataUrl = await shrinkImage(file);
+    const res = await call('uploadImage', { product_id: p.id, dataUrl });
+    p.image_url = res.image_url;
+    replaceProduct({ ...productById(p.id), image_url: res.image_url });
+    clearCatalogCache();
+    form.elements.image_url.value = res.image_url;
+    const img = form.querySelector('.pform-img');
+    img.src = res.image_url;
+    img.hidden = false;
+    status.textContent = 'Đã lưu ảnh mới ✓';
+    toast('Đã cập nhật ảnh ' + p.name);
+  } catch (err) {
+    status.textContent = err.message;
+    toast(err.message, 'error');
+  } finally {
+    label.classList.remove('loading');
+    input.value = '';
+  }
+}
+
 app.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.matches('[data-upload]')) return uploadPhoto(t);
   if (t.dataset.report) { ui[t.dataset.report] = t.value; render(); }
   if (t.matches('[data-stock-filter]')) { ui.stockFilter = t.value; render(); }
   if (t.name === 'type' && t.closest('#sform')) {

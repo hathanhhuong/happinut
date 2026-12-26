@@ -46,6 +46,24 @@ nên mọi thứ (đặt đơn, voucher, kho, admin) giống hệt bản thật.
 Apps Script → ⚙️ **Cài đặt dự án → Thuộc tính tập lệnh → Thêm thuộc tính**: tên `ADMIN_PASSWORD`, giá trị là mật khẩu của bạn
 (nên dài từ 12 ký tự). Mật khẩu **không** nằm trong code hay Sheet. Sai 5 lần sẽ bị khoá 15 phút; phiên đăng nhập kéo dài 6 giờ.
 
+### Ảnh sản phẩm
+Thứ tự web chọn ảnh: cột `image_url` trong Sheet → ảnh trong `public/images/products/<mã>.webp` → ảnh mẫu theo loại hạt
+(`public/images/stock/`) → ảnh tạm vẽ sẵn.
+
+**Thư mục ảnh trên Google Drive** (cách khuyên dùng):
+1. Apps Script → ⚙️ **Thuộc tính tập lệnh → Thêm thuộc tính**: tên `IMAGE_FOLDER_ID`, giá trị là đoạn mã cuối link thư mục
+   (`drive.google.com/drive/folders/<đoạn này>`). Thư mục phải thuộc (hoặc cho phép chỉnh sửa) tài khoản sở hữu Apps Script.
+   Không đặt thì lần tải ảnh đầu tiên sẽ tự tạo thư mục "Happinut – Ảnh sản phẩm".
+2. Bỏ ảnh vào thư mục, **đặt tên file theo mã sản phẩm**: `mac-ca.jpg`, `hanh-nhan-bo.png`… (thêm đuôi `-2`, `-moi` cũng được;
+   nhiều ảnh cùng mã thì lấy ảnh mới nhất). Ảnh to cũng được, Google tự thu nhỏ khi hiển thị.
+3. Admin → Sản phẩm → **🖼️ Lấy ảnh từ Drive**. Web tự bật chia sẻ "ai có link được xem" cho ảnh đó và điền `image_url`.
+
+Hoặc mở từng sản phẩm → **📷 Tải ảnh lên** (chụp thẳng từ điện thoại, lưu vào cùng thư mục).
+
+**Ảnh trong repo**: bỏ ảnh vào `photos/` (tên theo mã sản phẩm) hoặc `photos/stock/` (tên theo loại: `hat-dieu`, `mac-ca`,
+`oc-cho`, `hanh-nhan`, `de-cuoi`, `hat-bi`, `huong-duong`, `chia`, `granola`, `hat-mix`, `combo`, `xoai-say`, `khoai-say`; `hero-tet` cho banner)
+rồi chạy `npm run images`. Thư mục `photos/` không đưa lên git; chỉ bản WebP đã nén trong `public/images/` được commit.
+
 ## 3. Web đang chạy ở đâu
 
 - Web khách: **https://hathanhhuong.github.io/happinut/**
