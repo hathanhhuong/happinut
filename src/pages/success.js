@@ -19,7 +19,8 @@ if (!order || order.order_id !== id) {
       <div class="big-check" aria-hidden="true">✓</div>
       <h1>Đặt hàng thành công!</h1>
       <p>Mã đơn của bạn: <b class="order-id">${esc(order.order_id)}</b></p>
-      <p class="muted">Shop sẽ gọi số <b>${esc(order.phone)}</b> để xác nhận đơn. Lưu mã đơn để tra cứu khi cần.</p>
+      <p class="muted">Shop sẽ gọi số <b>${esc(order.phone)}</b> để xác nhận đơn và hẹn ngày giao. Lưu mã đơn để tra cứu khi cần.</p>
+      ${order.savings > 0 ? `<p class="savings">🎉 Bạn đã tiết kiệm <b>${formatMoney(order.savings)}</b></p>` : ''}
     </div>
     ${bank ? `
     <section class="panel qr-box">
@@ -36,7 +37,7 @@ if (!order || order.order_id !== id) {
     </section>` : `<section class="panel"><p>💵 Thanh toán <b>${formatMoney(order.total)}</b> bằng tiền mặt khi nhận hàng.</p></section>`}
     <section class="panel">
       <h2>Chi tiết đơn</h2>
-      <p><b>${esc(order.name)}</b> · ${esc(order.phone)}<br />${esc(order.address)}</p>
+      <p><b>${esc(order.name)}</b> · ${esc(order.phone)}<br />${esc(order.address)}${order.door_delivery ? '<br /><span class="ok">Giao tận căn hộ</span>' : ''}</p>
       ${order.note ? `<p class="muted">Ghi chú: ${esc(order.note)}</p>` : ''}
       ${orderItemsHtml(order)}
     </section>

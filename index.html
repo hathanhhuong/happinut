@@ -9,29 +9,36 @@
 </head>
 <body>
   <main>
-    <section class="hero">
-      <div class="container hero-inner">
-        <div class="hero-text">
-          <p class="eyebrow">Rang mới mỗi tuần · Không chất bảo quản</p>
-          <h1>Hạt ngon mỗi ngày,<br />vui khoẻ mỗi nhà</h1>
-          <p class="lead">Happinut chọn từng mẻ hạt điều Bình Phước, mắc ca Tây Nguyên, óc chó, hạnh nhân nhập khẩu… rang vừa tới, đóng gói 250g và 500g tiện dùng.</p>
-          <div class="hero-cta">
-            <a href="shop.html" class="btn btn-lg">Mua ngay</a>
-            <a href="about.html" class="btn btn-ghost btn-lg">Câu chuyện Happinut</a>
-          </div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="bowl"><span>🥜</span><span>🌰</span><span>🥜</span><span>🌰</span><span>🥜</span></div>
-        </div>
+    <section class="hero hero-compact">
+      <div class="container">
+        <p class="eyebrow">Rang mới mỗi tuần · Giao tận cửa</p>
+        <h1>Hạt ngon mỗi ngày, vui khoẻ mỗi nhà</h1>
+        <p class="lead">Chọn hạt, bấm thêm vào giỏ, đặt hàng chỉ với tên, số điện thoại và địa chỉ. Không cần tạo tài khoản.</p>
       </div>
     </section>
 
-    <section class="container section">
-      <div class="section-head">
-        <h2>Sản phẩm nổi bật</h2>
-        <a href="shop.html" class="link">Xem tất cả →</a>
-      </div>
+    <section class="container section-tight" id="offers-wrap" hidden>
+      <div class="offer-cards" id="offers"></div>
+    </section>
+
+    <section class="container section" id="featured-wrap">
+      <div class="section-head"><h2>Nổi bật</h2><a href="shop.html" class="link">Cửa hàng →</a></div>
       <div class="grid" id="featured"><div class="loading">Đang tải sản phẩm…</div></div>
+    </section>
+
+    <section class="container section" id="combos-wrap" hidden>
+      <div class="section-head"><h2>Combo tiết kiệm</h2></div>
+      <div class="grid" id="combos"></div>
+    </section>
+
+    <section class="container section" id="all-wrap" hidden>
+      <div class="section-head"><h2>Tất cả sản phẩm</h2><a href="shop.html" class="link">Lọc & tìm kiếm →</a></div>
+      <div class="grid" id="all"></div>
+    </section>
+
+    <section class="container section" id="delivery-wrap" hidden>
+      <h2>Giao hàng</h2>
+      <ul class="delivery-list" id="delivery"></ul>
     </section>
 
     <section class="promises">
@@ -40,15 +47,6 @@
         <div><span>🌿</span><h3>Không chất bảo quản</h3><p>Chỉ hạt, muối biển và gia vị tự nhiên.</p></div>
         <div><span>📦</span><h3>Đóng gói zip kín</h3><p>Túi zip 250g / 500g giữ hạt giòn lâu sau khi mở.</p></div>
         <div><span>↩️</span><h3>Đổi trả 7 ngày</h3><p>Hạt bị ỉu, mốc hay giao sai — đổi mới miễn phí.</p></div>
-      </div>
-    </section>
-
-    <section class="container section">
-      <h2 class="center">Khách hàng nói gì</h2>
-      <div class="reviews">
-        <blockquote><p>“Điều tỏi ớt ăn cuốn lắm, cả nhà tranh nhau. Giao nhanh, đóng gói cẩn thận.”</p><cite>— Chị Lan, Hà Nội</cite></blockquote>
-        <blockquote><p>“Mix hạt cho bầu không ngọt, không mặn, đúng thứ mình cần. Đã mua lần thứ 3.”</p><cite>— Chị Thảo, TP.HCM</cite></blockquote>
-        <blockquote><p>“Mắc ca nứt vỏ sẵn, nhân béo. Đặt trên web nhanh, không phải đăng ký gì.”</p><cite>— Anh Minh, Đà Nẵng</cite></blockquote>
       </div>
     </section>
   </main>

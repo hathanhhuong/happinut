@@ -1,4 +1,15 @@
-import { formatMoney, unitPrice, stockOf, SIZES } from '../pricing.js';
+import { formatMoney, unitPrice, availablePacks, indexProducts, voucherLabel, voucherType, SIZES } from '../pricing.js';
+
+let byId = {};
+/** Ghi nhớ toàn bộ danh mục để tính tồn kho combo (combo trừ kho của sản phẩm thành phần). */
+export function useProducts(products) {
+  byId = indexProducts(products);
+}
+
+/** Số gói còn bán được (null = không giới hạn). */
+export function packsLeft(p, size) {
+  return availablePacks(p, size, byId);
+}
 
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -16,6 +27,7 @@ const CATEGORY_ICON = {
   'Xoài sấy': '🥭',
   'Khoai sấy': '🍠',
   Bánh: '🍪',
+  Combo: '🎁',
 };
 
 function hue(str) {
@@ -54,8 +66,8 @@ export function sizesOf(p) {
 }
 
 export function isSoldOut(p, size) {
-  const st = stockOf(p, size);
-  return (st !== null && st <= 0) || unitPrice(p, size) <= 0;
+  const left = packsLeft(p, size);
+  return (left !== null && left <= 0) || unitPrice(p, size) <= 0;
 }
 
 export function productCard(p) {
@@ -103,6 +115,11 @@ export function toast(msg, type = 'ok') {
 export function promoText(v) {
   const min = Number(v.min_order) || 0;
   const cond = min > 0 ? ` cho đơn từ ${formatMoney(min)}` : '';
-  if (String(v.type).toUpperCase() === 'FREESHIP') return `Nhập <b>${esc(v.code)}</b> miễn phí ship${cond}`;
-  return `Nhập <b>${esc(v.code)}</b> giảm ${formatMoney(v.value)}${cond}`;
+  const what = voucherLabel(v);
+  if (v.auto) return `Tự động <b>${esc(what)}</b>${cond}`;
+  return `Nhập <b>${esc(v.code)}</b> ${esc(what)}${cond}`;
+}
+
+export function isFreeshipVoucher(v) {
+  return voucherType(v) === 'FREESHIP';
 }

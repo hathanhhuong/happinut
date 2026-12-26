@@ -34,12 +34,12 @@ async function lookup() {
     const res = await trackOrder(id, phone);
     if (!res.ok) { result.innerHTML = `<div class="alert">${esc(res.message)}</div>`; return; }
     const o = res.order;
-    const needPay = o.payment === 'BANK' && !o.paid && o.status !== 'Huỷ' && settings.bank_id && settings.account_no;
+    const needPay = o.payment === 'BANK' && !o.paid && !['Huỷ', 'Hủy'].includes(o.status) && settings.bank_id && settings.account_no;
     result.innerHTML = `
       <section class="panel">
         <h2>Đơn ${esc(o.order_id)}</h2>
         <p class="muted">Đặt lúc ${esc(new Date(o.created_at).toLocaleString('vi-VN'))}</p>
-        ${statusHtml(o.status)}
+        ${statusHtml(o.status, o)}
         <p>Thanh toán: <b>${o.payment === 'BANK' ? 'Chuyển khoản' : 'COD'}</b> · ${o.paid ? '<span class="ok">Đã thanh toán</span>' : '<span class="warn">Chưa thanh toán</span>'}</p>
         ${o.address ? `<p>Giao tới: ${esc(o.address)}</p>` : ''}
         ${orderItemsHtml(o)}

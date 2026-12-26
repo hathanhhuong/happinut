@@ -313,3 +313,38 @@ input:disabled { background: #f4efe8; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 120px); background: var(--brown); color: #fff; padding: 12px 20px; border-radius: 999px; z-index: 60; transition: transform 0.25s; box-shadow: var(--shadow); max-width: calc(100% - 32px); text-align: center; }
 .toast.show { transform: translate(-50%, 0); }
 .toast[data-type='err'] { background: var(--red); }
+
+/* ---------- v1: trang chủ gọn, ưu đãi, giao hàng ---------- */
+.hero-compact { padding-block: 28px 20px; }
+.hero-compact h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-bottom: 6px; }
+.hero-compact .lead { margin: 0; font-size: 1rem; }
+.section-tight { padding-block: 8px; }
+.offer-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.offer-card { background: #fff4e3; border: 1.5px dashed var(--caramel); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.offer-card b { color: var(--brown); font-size: 1.05rem; }
+.offer-card span { font-size: 0.9rem; }
+.offer-card small { color: var(--muted); }
+.delivery-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.delivery-list li { background: var(--white); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; gap: 12px; align-items: flex-start; font-size: 0.92rem; }
+.delivery-list li > span { font-size: 1.6rem; line-height: 1; }
+
+/* Tổng tiền, tiết kiệm, gợi ý */
+.totals small { font-weight: 400; }
+.savings { background: #eef5e8; color: var(--green); border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; font-size: 0.95rem; text-align: center; }
+.offer { background: #fff4e3; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 0.88rem; }
+.offer p { margin: 2px 0; }
+.code-box { margin: 4px 0 8px; font-size: 0.9rem; }
+.code-box summary { cursor: pointer; color: var(--brown-2); text-decoration: underline; width: fit-content; }
+.code-box[open] summary { margin-bottom: 8px; }
+
+/* Checkout: chọn nơi giao */
+.where-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.where-chip { display: flex; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; background: var(--white); position: relative; }
+.where-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.where-chip span { display: flex; flex-direction: column; gap: 2px; }
+.where-chip small { color: var(--green); font-size: 0.8rem; }
+.where-chip:has(input:checked) { border-color: var(--caramel); background: #fffaf2; box-shadow: 0 0 0 3px rgba(214, 138, 46, 0.18); }
+.where-chip:has(input:focus-visible) { outline: 2px solid var(--caramel); }
+.addr-fields { border-left: 3px solid var(--cream-2); padding-left: 12px; margin-bottom: 8px; }
+.save-row { margin-bottom: 14px; }
+.eta { background: #eef5e8; border-radius: 10px; padding: 8px 12px; }

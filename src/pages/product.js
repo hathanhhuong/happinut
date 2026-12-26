@@ -1,6 +1,6 @@
 import { initLayout, openDrawer } from '../ui/layout.js';
-import { productCard, productImage, priceHtml, isSoldOut, sizesOf, esc, toast } from '../ui/components.js';
-import { MAX_QTY, stockOf } from '../pricing.js';
+import { productCard, productImage, priceHtml, isSoldOut, sizesOf, packsLeft, esc, toast } from '../ui/components.js';
+import { MAX_QTY, parseCombo } from '../pricing.js';
 import { cart } from '../cart.js';
 
 const { products } = await initLayout('shop');
@@ -18,8 +18,13 @@ if (!p) {
   let size = sizes.find((s) => !isSoldOut(p, s)) || sizes[0] || '250';
   let qty = 1;
 
+  const comboParts = parseCombo(p).map((c) => {
+    const item = products.find((x) => String(x.id) === c.id);
+    return `${c.grams}g ${item ? item.name : c.id}`;
+  });
   const info = [
     ['Mô tả', p.description],
+    ['Trong combo có', comboParts.join('\n')],
     ['Thành phần', p.ingredients],
     ['Dinh dưỡng', p.nutrition],
     ['Hạn sử dụng', p.shelf_life],
@@ -28,7 +33,7 @@ if (!p) {
 
   function render() {
     const out = isSoldOut(p, size);
-    const stock = stockOf(p, size);
+    const stock = packsLeft(p, size);
     const maxQty = stock === null ? MAX_QTY : Math.max(0, Math.min(MAX_QTY, stock));
     if (qty > maxQty) qty = Math.max(1, maxQty);
     detail.innerHTML = `

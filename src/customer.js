@@ -15,9 +15,10 @@ function write(data) {
   localStorage.setItem(KEY, JSON.stringify(data));
 }
 
+import { addressText } from './pricing.js';
+
 function sameAddress(a, b) {
-  const norm = (s) => String(s || '').trim().toLowerCase();
-  return norm(a.street) === norm(b.street) && norm(a.ward) === norm(b.ward) && norm(a.province) === norm(b.province);
+  return addressText(a).toLowerCase() === addressText(b).toLowerCase();
 }
 
 export const customer = {
@@ -32,7 +33,10 @@ export const customer = {
     d.phone = phone;
     write(d);
   },
-  /** Lưu địa chỉ (bỏ qua nếu trùng), đưa lên đầu danh sách. Tối đa 5 địa chỉ. */
+  /**
+   * Lưu địa chỉ (bỏ qua nếu trùng), đưa lên đầu danh sách. Tối đa 5 địa chỉ.
+   * Địa chỉ chung cư: { type:'BUILDING', building, tower, apartment }; địa chỉ thường: { type:'ADDRESS', province, ward, street }.
+   */
   saveAddress(addr) {
     const d = read();
     const rest = d.addresses.filter((a) => !sameAddress(a, addr));

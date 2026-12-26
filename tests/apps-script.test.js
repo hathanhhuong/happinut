@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 import vm from 'node:vm';
 
 // Đối tượng "nuốt" mọi lời gọi định dạng (setFontWeight, setBackground…) và trả lại chính nó
@@ -15,10 +16,11 @@ function makeSheet(name) {
   const sheet = {
     name,
     data,
+    getName: () => name,
     getLastRow: () => data.length,
     getDataRange: () => ({ getValues: () => data.map((r) => [...r]) }),
     appendRow: (row) => data.push([...row]),
-    getRange: (r, c, nr = 1, nc = 1) => chain({
+    getRange: (r, c) => chain({
       setValues(vals) {
         vals.forEach((row, i) => row.forEach((v, j) => {
           while (data.length < r + i) data.push([]);
@@ -36,10 +38,17 @@ function makeSheet(name) {
   return chain(sheet);
 }
 
+function formatDate(d, tz, fmt) {
+  const p = (n) => String(n).padStart(2, '0');
+  return fmt.replace('yyyy', d.getFullYear()).replace('yy', String(d.getFullYear()).slice(2))
+    .replace('MM', p(d.getMonth() + 1)).replace('dd', p(d.getDate())).replace('HH', p(d.getHours())).replace('mm', p(d.getMinutes()));
+}
+
 function makeEnv() {
   const sheets = new Map();
   const mails = [];
   const cache = new Map();
+  const props = new Map();
   const ss = chain({
     getSheetByName: (n) => sheets.get(n) || null,
     insertSheet: (n) => { const s = makeSheet(n); sheets.set(n, s); return s; },
@@ -47,17 +56,18 @@ function makeEnv() {
     getUrl: () => 'https://docs.google.com/spreadsheets/d/test',
   });
   const ctx = {
-    console,
+    console: { log: () => {}, error: console.error },
     SpreadsheetApp: chain({ getActive: () => ss, flush: () => {} }),
     CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v), remove: (k) => cache.delete(k) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null }) },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ setMimeType: () => ({ body: JSON.parse(s) }) }) },
     Utilities: {
-      formatDate: (d, tz, fmt) => {
-        const p = (n) => String(n).padStart(2, '0');
-        if (fmt === 'yyMMdd') return String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate());
-        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-      },
+      formatDate,
+      getUuid: () => randomUUID(),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => [...createHash('sha256').update(s, 'utf8').digest()].map((b) => (b > 127 ? b - 256 : b)),
     },
     MailApp: { sendEmail: (m) => mails.push(m) },
     Session: { getActiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
@@ -65,109 +75,249 @@ function makeEnv() {
   vm.createContext(ctx);
   const code = ['Shared.gs', 'Code.gs'].map((f) => readFileSync(new URL(`../apps-script/${f}`, import.meta.url), 'utf8')).join('\n');
   // const/let ở top-level của vm không gắn vào ctx → chạy và xuất các hàm cần dùng
-  vm.runInContext(code + '\n;globalThis.__api = { setup, doGet, doPost };', ctx);
+  vm.runInContext(code + '\n;globalThis.__api = { setup, migrateV1, doGet, doPost };', ctx);
   const api = ctx.__api;
+  const table = (name) => {
+    const [h, ...rows] = sheets.get(name).data;
+    return rows.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i]])));
+  };
   return {
-    sheets, mails, api,
+    sheets, mails, api, props, cache, table,
     get: (params) => api.doGet({ parameter: params }).body,
     post: (body) => api.doPost({ postData: { contents: JSON.stringify(body) } }).body,
   };
 }
 
-const customer = { name: 'Nguyễn Văn A', phone: '0912 345 678', province: 'Thành phố Hà Nội', ward: 'Phường Ba Đình', street: '12 Phố Huế', note: '' };
+const person = { name: 'Nguyễn Văn A', phone: '0912 345 678', note: '' };
+const atBuilding = { ...person, type: 'BUILDING', building: 'Golden An Khánh', tower: 'A', apartment: '1205' };
+const inHanoi = { ...person, type: 'ADDRESS', province: 'Thành phố Hà Nội', ward: 'Phường Ba Đình', street: '12 Phố Huế' };
+const inHcm = { ...person, type: 'ADDRESS', province: 'Thành phố Hồ Chí Minh', ward: 'Phường Bến Thành', street: '1 Lê Lợi' };
+const stockOf = (env, id) => env.table('Products').find((p) => p.id === id).stock_g;
 
-test('setup tạo 4 sheet với dữ liệu mẫu', () => {
+test('setup tạo đủ 7 sheet với dữ liệu mẫu', () => {
   const env = makeEnv();
   env.api.setup();
-  for (const n of ['Products', 'Vouchers', 'Orders', 'Settings']) assert.ok(env.sheets.get(n), n);
-  assert.equal(env.sheets.get('Products').data.length, 13);
-  assert.equal(env.sheets.get('Orders').data.length, 1, 'Orders chỉ có tiêu đề, không có dòng ô tick thừa');
+  for (const n of ['Products', 'Vouchers', 'Delivery_Zones', 'Orders', 'Order_Items', 'Stock_Transactions', 'Settings']) assert.ok(env.sheets.get(n), n);
+  assert.equal(env.table('Products').length, 13);
+  assert.equal(env.table('Delivery_Zones').length, 6);
+  assert.equal(env.sheets.get('Orders').data.length, 1, 'Orders chỉ có tiêu đề');
 });
 
-test('catalog: chỉ sản phẩm đang bán, ẩn email chủ shop, có voucher công khai', () => {
+test('catalog: ẩn giá vốn & email chủ shop, có voucher auto, vùng giao', () => {
   const env = makeEnv();
   env.api.setup();
   const c = env.get({ action: 'catalog' });
   assert.ok(c.ok);
-  assert.equal(c.products.length, 12);
+  assert.equal(c.products.length, 13);
+  assert.equal(c.products[0].cost_per_kg, undefined);
+  assert.equal(c.products[0].stock_g, 8000);
   assert.equal(c.settings.notify_email, undefined);
-  assert.deepEqual(c.promos.map((p) => p.code).sort(), ['FREESHIP', 'GIAM30K']);
+  assert.deepEqual(c.vouchers.map((v) => v.code), ['GIAM6']);
+  assert.deepEqual(c.promos.map((p) => p.code).sort(), ['GIAM30K', 'GIAM6']);
+  assert.equal(c.zones.length, 6);
 });
 
-test('đặt đơn: server tự tính giá, ghi Sheet, tăng lượt voucher, gửi email, tra cứu được', () => {
+test('đặt đơn chung cư 350k: giảm 6%, freeship, trừ kho, ghi Order_Items, chống trùng, tra cứu', () => {
   const env = makeEnv();
   env.api.setup();
-  const res = env.post({
-    action: 'placeOrder',
-    customer,
-    items: [{ id: 'dieu-rang-muoi', size: '250', qty: 2, price: 1 }, { id: 'mac-ca', size: '500', qty: 1 }], // "price" giả bị bỏ qua
-    voucher: 'giam30k',
-    payment: 'BANK',
+  const body = {
+    action: 'placeOrder', customer: atBuilding, payment: 'BANK', request_id: 'req-1',
+    items: [{ id: 'dieu-toi-ot', size: '500', qty: 1, price: 1 }, { id: 'mix-5-hat', size: '250', qty: 1 }], // "price" giả bị bỏ qua
     subtotal: 1, total: 1,
-  });
+  };
+  const res = env.post(body);
   assert.ok(res.ok, res.message);
   const o = res.order;
-  assert.equal(o.subtotal, 2 * 115000 + 180000);
-  assert.equal(o.shipping, 30000);
-  assert.equal(o.discount, 30000);
-  assert.equal(o.total, 410000);
+  assert.equal(o.subtotal, 350000);
+  assert.equal(o.discount, 21000);
+  assert.equal(o.shipping, 0);
+  assert.equal(o.total, 329000);
+  assert.equal(o.voucher, 'GIAM6');
+  assert.equal(o.address, 'Căn 1205, Tòa A, Golden An Khánh');
+  assert.equal(o.zone, 'Golden An Khánh');
   assert.match(o.order_id, /^HN-\d{6}-001$/);
 
-  const orders = env.sheets.get('Orders').data;
-  assert.equal(orders.length, 2);
-  const headers = orders[0];
-  const row = Object.fromEntries(headers.map((h, i) => [h, orders[1][i]]));
+  const [row] = env.table('Orders');
   assert.equal(row.phone, "'0912345678");
-  assert.equal(row.total, 410000);
-  assert.equal(row.status, 'Mới');
+  assert.equal(row.status, 'Chờ xác nhận');
+  assert.equal(row.customer_type, 'BUILDING');
+  assert.equal(row.tower, 'A');
+  assert.equal(row.cost, 0.5 * 290000 + 0.25 * 270000);
+  assert.equal(row.request_id, 'req-1');
 
-  const v = env.sheets.get('Vouchers').data;
-  const usedCol = v[0].indexOf('used_count');
-  assert.equal(v.find((r) => r[0] === 'GIAM30K')[usedCol], 1);
-
+  assert.equal(env.table('Order_Items').length, 2);
+  assert.equal(stockOf(env, 'dieu-toi-ot'), 3500);
+  assert.equal(stockOf(env, 'mix-5-hat'), 2250);
+  const moves = env.table('Stock_Transactions');
+  assert.deepEqual(moves.map((m) => [m.type, m.grams]), [['XUAT_DON', -500], ['XUAT_DON', -250]]);
+  assert.equal(env.table('Vouchers').find((v) => v.code === 'GIAM6').used_count, 1);
   assert.equal(env.mails.length, 1);
-  assert.match(env.mails[0].subject, /410\.000₫/);
+  assert.match(env.mails[0].subject, /329\.000₫/);
 
-  const second = env.post({ action: 'placeOrder', customer, items: [{ id: 'chia-uc', size: '250', qty: 1 }], payment: 'COD' });
-  assert.match(second.order.order_id, /-002$/);
+  const again = env.post(body);
+  assert.ok(again.duplicate);
+  assert.equal(again.order.order_id, o.order_id);
+  assert.equal(env.table('Orders').length, 1, 'gửi lại cùng request_id không tạo đơn mới');
+  assert.equal(stockOf(env, 'dieu-toi-ot'), 3500, 'không trừ kho lần 2');
 
   const tr = env.get({ action: 'track', id: o.order_id.toLowerCase(), phone: '+84912345678' });
   assert.ok(tr.ok);
-  assert.equal(tr.order.total, 410000);
-  assert.equal(tr.order.items.length, 2);
-  const wrong = env.get({ action: 'track', id: o.order_id, phone: '0999999999' });
-  assert.equal(wrong.ok, false);
+  assert.equal(tr.order.total, 329000);
+  assert.equal(tr.order.status, 'Chờ xác nhận');
+  assert.equal(env.get({ action: 'track', id: o.order_id, phone: '0999999999' }).ok, false);
 });
 
-test('từ chối voucher sai / thiếu điều kiện, hết hàng, thông tin thiếu, bot', () => {
+test('phí ship theo vùng, FREESHIP cộng 6%, mã sai, chung cư lạ', () => {
   const env = makeEnv();
   env.api.setup();
-  const items = [{ id: 'chia-uc', size: '250', qty: 1 }];
-  assert.equal(env.post({ action: 'placeOrder', customer, items, voucher: 'KHONGCO' }).code, 'VOUCHER');
-  assert.equal(env.post({ action: 'placeOrder', customer, items, voucher: 'GIAM30K' }).code, 'VOUCHER');
-  assert.equal(env.post({ action: 'placeOrder', customer, items, voucher: 'HETHAN' }).code, 'VOUCHER');
-  assert.match(env.post({ action: 'placeOrder', customer, items: [{ id: 'de-cuoi', size: '500', qty: 1 }] }).message, /hết hàng/);
-  assert.match(env.post({ action: 'placeOrder', customer: { ...customer, phone: '123' }, items }).message, /điện thoại/);
-  assert.match(env.post({ action: 'placeOrder', customer: { ...customer, street: '' }, items }).message, /địa chỉ/);
-  assert.equal(env.post({ action: 'placeOrder', customer, items, website: 'spam' }).ok, false);
-  assert.equal(env.sheets.get('Orders').data.length, 1, 'không ghi đơn lỗi nào');
+  const small = [{ id: 'chia-uc', size: '250', qty: 1 }];
+  assert.equal(env.post({ action: 'placeOrder', customer: inHanoi, items: small }).order.shipping, 25000);
+  assert.equal(env.post({ action: 'placeOrder', customer: inHcm, items: small }).order.shipping, 35000);
+  const stacked = env.post({ action: 'placeOrder', customer: inHanoi, voucher: 'freeship', items: [{ id: 'dieu-toi-ot', size: '500', qty: 1 }, { id: 'mix-5-hat', size: '250', qty: 1 }] });
+  assert.equal(stacked.order.discount, 21000);
+  assert.equal(stacked.order.shipping, 0);
+  assert.equal(stacked.order.voucher, 'GIAM6+FREESHIP');
+  assert.equal(env.post({ action: 'placeOrder', customer: inHanoi, items: small, voucher: 'KHONGCO' }).code, 'VOUCHER');
+  assert.equal(env.post({ action: 'placeOrder', customer: inHanoi, items: small, voucher: 'HETHAN' }).code, 'VOUCHER');
+  assert.match(env.post({ action: 'placeOrder', customer: { ...atBuilding, building: 'Chung cư lạ' }, items: small }).message, /chưa có trong danh sách/);
+  assert.match(env.post({ action: 'placeOrder', customer: { ...atBuilding, apartment: '' }, items: small }).message, /căn hộ/);
+  assert.match(env.post({ action: 'placeOrder', customer: { ...inHanoi, phone: '123' }, items: small }).message, /điện thoại/);
+  assert.equal(env.post({ action: 'placeOrder', customer: inHanoi, items: small, website: 'spam' }).ok, false);
+  assert.equal(env.table('Orders').length, 3, 'chỉ 3 đơn hợp lệ được ghi');
 
-  const cv = env.post({ action: 'checkVoucher', code: 'FREESHIP', items: [{ id: 'dieu-rang-muoi', size: '500', qty: 2 }] });
+  const cv = env.post({ action: 'checkVoucher', code: 'FREESHIP', items: [{ id: 'dieu-rang-muoi', size: '500', qty: 2 }], address: inHanoi });
   assert.ok(cv.ok);
-  assert.equal(cv.voucher.type, 'FREESHIP');
+  assert.equal(cv.applied, true);
 });
 
-test('trừ tồn kho khi ô stock có số; chặn công thức trong dữ liệu khách', () => {
+test('combo trừ kho từng thành phần; hết hàng thì chặn', () => {
   const env = makeEnv();
   env.api.setup();
-  const p = env.sheets.get('Products').data;
-  const col = p[0].indexOf('stock_250');
-  const row = p.findIndex((r) => r[0] === 'granola');
-  p[row][col] = 3;
-  const res = env.post({ action: 'placeOrder', customer: { ...customer, name: '=HYPERLINK("x")' }, items: [{ id: 'granola', size: '250', qty: 2 }] });
+  const res = env.post({ action: 'placeOrder', customer: atBuilding, items: [{ id: 'combo-van-phong', size: '500', qty: 1 }] });
   assert.ok(res.ok, res.message);
-  assert.equal(p[row][col], 1);
-  assert.match(env.post({ action: 'placeOrder', customer, items: [{ id: 'granola', size: '250', qty: 2 }] }).message, /chỉ còn 1/);
-  const o = env.sheets.get('Orders').data;
-  assert.equal(o[1][o[0].indexOf('name')], `'=HYPERLINK("x")`);
+  assert.equal(stockOf(env, 'dieu-rang-muoi'), 7800);
+  assert.equal(stockOf(env, 'mac-ca'), 450);
+  assert.equal(stockOf(env, 'oc-cho-my'), 2850);
+  assert.match(env.post({ action: 'placeOrder', customer: atBuilding, items: [{ id: 'combo-van-phong', size: '500', qty: 4 }] }).message, /chỉ còn 3 gói/);
+  assert.match(env.post({ action: 'placeOrder', customer: atBuilding, items: [{ id: 'de-cuoi', size: '250', qty: 1 }] }).message, /hết hàng/);
+});
+
+test('admin: đăng nhập, khoá sau 5 lần sai, chặn khi không có token', () => {
+  const env = makeEnv();
+  env.api.setup();
+  assert.match(env.post({ action: 'admin.login', password: 'x' }).message, /Chưa đặt mật khẩu/);
+  env.props.set('ADMIN_PASSWORD', 'dung-mat-khau');
+  for (let i = 0; i < 5; i++) assert.equal(env.post({ action: 'admin.login', password: 'sai' }).message, 'Sai mật khẩu');
+  assert.match(env.post({ action: 'admin.login', password: 'dung-mat-khau' }).message, /15 phút/);
+  env.cache.delete('admin_fails'); // giả lập hết 15 phút
+  const ok = env.post({ action: 'admin.login', password: 'dung-mat-khau' });
+  assert.ok(ok.ok);
+  assert.match(ok.token, /^[a-f0-9]{64}$/);
+  assert.equal(env.post({ action: 'admin.data' }).code, 'AUTH');
+  assert.equal(env.post({ action: 'admin.data', token: 'a'.repeat(64) }).code, 'AUTH');
+  const data = env.post({ action: 'admin.data', token: ok.token });
+  assert.ok(data.ok);
+  assert.equal(data.products[0].cost_per_kg, 280000, 'admin thấy giá vốn');
+  env.post({ action: 'admin.logout', token: ok.token });
+  assert.equal(env.post({ action: 'admin.data', token: ok.token }).code, 'AUTH');
+});
+
+function adminEnv() {
+  const env = makeEnv();
+  env.api.setup();
+  env.props.set('ADMIN_PASSWORD', 'pw');
+  const token = env.post({ action: 'admin.login', password: 'pw' }).token;
+  env.admin = (action, body = {}) => env.post({ action: 'admin.' + action, token, ...body });
+  return env;
+}
+
+test('admin: chuyển trạng thái đơn, ngày giao mặc định, huỷ thì hoàn kho', () => {
+  const env = adminEnv();
+  const { order } = env.post({ action: 'placeOrder', customer: atBuilding, items: [{ id: 'granola', size: '500', qty: 2 }] });
+  assert.equal(stockOf(env, 'granola'), 2000);
+  assert.match(env.admin('updateOrder', { order_id: order.order_id, status: 'Hoàn tất' }).message, /Không thể chuyển/);
+  const confirmed = env.admin('updateOrder', { order_id: order.order_id, status: 'Đã xác nhận' });
+  assert.ok(confirmed.ok, confirmed.message);
+  assert.match(confirmed.order.delivery_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(confirmed.order.history, /Đã xác nhận/);
+  assert.match(env.admin('updateOrder', { order_id: order.order_id, status: 'Huỷ' }).message, /lý do/);
+  const cancelled = env.admin('updateOrder', { order_id: order.order_id, status: 'Huỷ', cancel_reason: 'Khách đổi ý' });
+  assert.ok(cancelled.ok);
+  assert.equal(stockOf(env, 'granola'), 3000, 'hoàn lại 1000g');
+  assert.equal(env.table('Stock_Transactions').at(-1).type, 'HOAN_DON');
+  assert.match(env.admin('updateOrder', { order_id: order.order_id, status: 'Đã xác nhận' }).message, /Không thể chuyển/);
+  const paid = env.admin('updateOrder', { order_id: order.order_id, paid: true });
+  assert.equal(paid.order.paid, true);
+  assert.equal(env.get({ action: 'track', id: order.order_id, phone: person.phone }).order.cancel_reason, 'Khách đổi ý');
+});
+
+test('admin: thêm/sửa sản phẩm, nhập kho tính giá vốn bình quân, báo hỏng', () => {
+  const env = adminEnv();
+  assert.match(env.admin('saveProduct', { isNew: true, product: { id: 'Hạt Lạ', name: 'X', price_250: 1 } }).message, /Mã sản phẩm/);
+  assert.match(env.admin('saveProduct', { isNew: true, product: { id: 'hat-la', name: 'X' } }).message, /giá/);
+  const created = env.admin('saveProduct', { isNew: true, product: { id: 'hat-la', name: 'Hạt lạ', category: 'Hạt mix', price_250: 80000, track_stock: true, active: true } });
+  assert.ok(created.ok, created.message);
+  assert.equal(env.get({ action: 'catalog' }).products.find((p) => p.id === 'hat-la').stock_g, 0);
+  assert.ok(env.admin('saveProduct', { product: { id: 'mac-ca', price_500: 185000, name: 'Hạt mắc ca' } }).ok);
+  assert.equal(env.table('Products').find((p) => p.id === 'mac-ca').price_500, 185000);
+
+  // mắc ca: 600g giá 240k/kg; nhập 1000g giá 300.000₫ → (144k + 300k) / 1,6kg = 277.500₫/kg
+  const nhap = env.admin('stockMove', { product_id: 'mac-ca', type: 'NHAP', grams: 1000, cost: 300000, note: 'Lô tháng 12' });
+  assert.ok(nhap.ok, nhap.message);
+  assert.equal(nhap.product.stock_g, 1600);
+  assert.equal(nhap.product.cost_per_kg, 277500);
+  assert.match(env.admin('stockMove', { product_id: 'mac-ca', type: 'HONG', grams: 5000 }).message, /chỉ còn/);
+  assert.equal(env.admin('stockMove', { product_id: 'mac-ca', type: 'HONG', grams: 100 }).product.stock_g, 1500);
+  assert.deepEqual(env.table('Stock_Transactions').map((m) => m.type), ['NHAP', 'HONG']);
+});
+
+test('migrateV1: nâng cấp Sheet bản cũ, giữ dữ liệu, chạy lại an toàn', () => {
+  const env = makeEnv();
+  const add = (name, rows) => { const s = env.sheets.set(name, makeSheet(name)).get(name); rows.forEach((r) => s.data.push(r)); };
+  add('Products', [
+    ['id', 'name', 'category', 'price_250', 'price_500', 'sale_250', 'sale_500', 'image_url', 'short_desc', 'description', 'ingredients', 'nutrition', 'shelf_life', 'stock_250', 'stock_500', 'active', 'sort'],
+    ['dieu', 'Điều', 'Hạt điều', 100000, 190000, '', '', '', '', '', '', '', '', 4, 2, true, 1],
+    ['xoai', 'Xoài sấy', 'Xoài sấy', '', 120000, '', '', '', '', '', '', '', '', '', '', true, 2],
+    ['de', 'Dẻ', 'Hạt dẻ cười', 130000, 250000, '', '', '', '', '', '', '', '', '', 0, true, 3],
+  ]);
+  add('Vouchers', [['code', 'type', 'value', 'min_order', 'max_uses', 'used_count', 'start_date', 'end_date', 'active', 'public', 'note'], ['GIAM30K', 'FIXED', 30000, 300000, 100, 3, '', '', true, true, '']]);
+  add('Orders', [
+    ['order_id', 'created_at', 'name', 'phone', 'address', 'province', 'note', 'items', 'subtotal', 'shipping', 'discount', 'voucher', 'total', 'payment', 'status', 'paid', 'items_json'],
+    ['HN-261226-001', new Date(), 'Khách cũ', "'0912345678", '1 Phố Huế', 'Hà Nội', '', 'Điều 250g × 2', 200000, 30000, 0, '', 230000, 'COD', 'Mới', false, '[]'],
+  ]);
+  add('Settings', [['key', 'value'], ['ship_fee', 30000], ['freeship_threshold', 600000]]);
+
+  const log = env.api.migrateV1();
+  assert.ok(log.some((l) => /de/.test(l) && /nhập tay/.test(l)), 'báo sản phẩm cần nhập tồn tay');
+  const products = env.table('Products');
+  assert.equal(products[0].stock_g, 4 * 250 + 2 * 500);
+  assert.equal(products[0].old_stock_250, 4, 'cột cũ được giữ, đổi tên');
+  assert.equal(products[1].stock_g, undefined, 'cả 2 trống = không giới hạn');
+  assert.equal(env.table('Orders')[0].status, 'Chờ xác nhận');
+  assert.equal(env.table('Orders')[0].name, 'Khách cũ');
+  assert.equal(env.table('Vouchers').find((v) => v.code === 'GIAM30K').used_count, 3);
+  assert.ok(env.table('Vouchers').find((v) => v.code === 'GIAM6'));
+  const zones = env.table('Delivery_Zones');
+  assert.equal(zones.find((z) => z.id === 'HN').freeship_min, 600000, 'lấy ngưỡng freeship cũ');
+  assert.equal(zones.find((z) => z.id === 'KHAC').ship_fee, 30000);
+  assert.equal(env.table('Settings').find((s) => s.key === 'default_lead_days').value, 1);
+
+  const headersBefore = env.sheets.get('Orders').data[0].length;
+  assert.equal(env.api.migrateV1().length, 0, 'chạy lần 2 không đổi gì');
+  assert.equal(env.sheets.get('Orders').data[0].length, headersBefore);
+
+  const res = env.post({ action: 'placeOrder', customer: inHanoi, items: [{ id: 'dieu', size: '500', qty: 1 }] });
+  assert.ok(res.ok, res.message);
+  assert.equal(res.order.order_id.endsWith('-001') || res.order.order_id.endsWith('-002'), true);
+  assert.equal(env.table('Products')[0].stock_g, 1500);
+});
+
+test('chặn công thức trong dữ liệu khách', () => {
+  const env = makeEnv();
+  env.api.setup();
+  const res = env.post({ action: 'placeOrder', customer: { ...atBuilding, name: '=HYPERLINK("x")', tower: '+A' }, items: [{ id: 'chia-uc', size: '250', qty: 1 }] });
+  assert.ok(res.ok, res.message);
+  const [o] = env.table('Orders');
+  assert.equal(o.name, `'=HYPERLINK("x")`);
+  assert.equal(o.tower, "'+A");
 });

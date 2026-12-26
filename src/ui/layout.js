@@ -1,9 +1,10 @@
 import '../styles.css';
 import { getCatalog, checkVoucher } from '../api.js';
 import { cart } from '../cart.js';
+import { customer } from '../customer.js';
 import { DEMO_MODE } from '../config.js';
 import { computeTotals, formatMoney, MAX_QTY } from '../pricing.js';
-import { esc, productImage, toast, promoText } from './components.js';
+import { esc, productImage, toast, promoText, useProducts } from './components.js';
 
 const NAV = [
   ['home', 'index.html', 'Trang chủ'],
@@ -19,7 +20,7 @@ function headerHtml(active) {
   const links = NAV.map(([key, href, label]) => `<a href="${href}" class="${key === active ? 'active' : ''}">${label}</a>`).join('');
   return `
     <div class="promo-bar" id="promo-bar" hidden></div>
-    ${DEMO_MODE ? '<div class="demo-bar">Chế độ DEMO: dữ liệu mẫu, đơn hàng chỉ lưu trên trình duyệt này. Xem README để nối Google Sheet.</div>' : ''}
+    ${DEMO_MODE ? '<div class="demo-bar">Chế độ DEMO: dữ liệu mẫu, đơn hàng chỉ lưu trên trình duyệt này.</div>' : ''}
     <header class="site-header">
       <div class="container header-inner">
         <button class="icon-btn nav-toggle" aria-label="Mở menu" aria-expanded="false">☰</button>
@@ -83,41 +84,59 @@ function closeDrawer() {
   document.body.classList.remove('no-scroll');
 }
 
-/** Bảng tạm tính / ship / giảm giá / tổng — dùng ở giỏ hàng và trang thanh toán. */
+/** Bảng tạm tính / ưu đãi / ship / tổng — dùng ở giỏ hàng và trang thanh toán. */
 export function totalsHtml(t) {
-  const vLabel = t.voucherType === 'FREESHIP' ? `Miễn phí vận chuyển (${esc(t.voucher)})` : `Giảm giá (${esc(t.voucher)})`;
+  let ship;
+  if (!t.shippingKnown) ship = '<span class="muted">Tính khi chọn địa chỉ</span>';
+  else if (t.shipping > 0) ship = formatMoney(t.shipping);
+  else if (t.shipFee > 0) ship = `<s class="muted">${formatMoney(t.shipFee)}</s> Miễn phí`;
+  else ship = 'Miễn phí';
+  const dv = t.discountVoucher;
+  const dLabel = dv ? (dv.auto ? `Ưu đãi ${esc(dv.label)}` : `Mã ${esc(dv.code)} · ${esc(dv.label)}`) : '';
   return `
     <dl class="totals">
       <div><dt>Tạm tính</dt><dd>${formatMoney(t.subtotal)}</dd></div>
-      <div><dt>Phí vận chuyển</dt><dd>${t.shipping === 0 ? 'Miễn phí' : formatMoney(t.shipping)}</dd></div>
-      ${t.voucher && t.discount > 0 ? `<div class="discount"><dt>${vLabel}</dt><dd>−${formatMoney(t.discount)}</dd></div>` : ''}
-      <div class="grand"><dt>Tổng cộng</dt><dd>${formatMoney(t.total)}</dd></div>
-    </dl>`;
+      ${t.discount > 0 ? `<div class="discount"><dt>${dLabel}</dt><dd>−${formatMoney(t.discount)}</dd></div>` : ''}
+      <div><dt>Phí giao hàng${t.zone ? `<small class="muted"> · ${esc(t.zone.name)}</small>` : ''}</dt><dd>${ship}</dd></div>
+      <div class="grand"><dt>Tổng thanh toán</dt><dd>${formatMoney(t.total)}</dd></div>
+    </dl>
+    ${t.savings > 0 ? `<p class="savings">🎉 Bạn tiết kiệm được <b>${formatMoney(t.savings)}</b></p>` : ''}`;
 }
 
-export function freeshipHtml(t) {
-  if (!t.freeshipThreshold || t.subtotal === 0) return '';
-  const pct = Math.min(100, Math.round((t.subtotal / t.freeshipThreshold) * 100));
-  const text = t.freeshipRemaining > 0
-    ? `Mua thêm <b>${formatMoney(t.freeshipRemaining)}</b> để được miễn phí ship`
-    : '🎉 Đơn của bạn được <b>miễn phí ship</b>';
-  return `<div class="freeship"><p>${text}</p><div class="bar"><span style="width:${pct}%"></span></div></div>`;
+/** Gợi ý mua thêm để được ưu đãi / freeship. */
+export function offerHtml(t) {
+  if (!t.subtotal) return '';
+  const tips = [];
+  if (t.nextOffer) tips.push(`Thêm <b>${formatMoney(t.nextOffer.remaining)}</b> để được <b>${esc(t.nextOffer.label)}</b>`);
+  if (t.freeshipRemaining) tips.push(`Thêm <b>${formatMoney(t.freeshipRemaining)}</b> để được <b>miễn phí ship</b>`);
+  return tips.length ? `<div class="offer">${tips.map((x) => `<p>💡 ${x}</p>`).join('')}</div>` : '';
 }
 
-/** Ô nhập voucher, dùng chung cho giỏ hàng và trang thanh toán. */
+/** Ô nhập mã (thu gọn) — ưu đãi phổ biến đã tự áp dụng, ô này cho mã riêng. */
 export function voucherHtml(t) {
   const v = cart.voucher();
   if (v) {
+    const info = t.codeInfo;
+    const note = !info ? '' : !info.ok ? `<span class="warn">${esc(info.message)}</span>` : info.message ? `<span class="muted">${esc(info.message)}</span>` : '<span class="ok">Đã áp dụng</span>';
     return `<div class="voucher-applied">
-      <span>🏷️ <b>${esc(v.code)}</b>${t.voucher ? '' : ` — <span class="warn">${esc(t.voucherMessage)}</span>`}${t.voucher && t.voucherMessage ? ` — <span class="muted">${esc(t.voucherMessage)}</span>` : ''}</span>
+      <span>🏷️ <b>${esc(v.code)}</b> — ${note}</span>
       <button class="link-btn" data-voucher-remove>Bỏ mã</button>
     </div>`;
   }
-  return `<form class="voucher-form" data-voucher-form>
-      <input name="code" placeholder="Nhập mã giảm giá" autocomplete="off" aria-label="Mã giảm giá" />
+  return `<details class="code-box">
+    <summary>Có mã giảm giá?</summary>
+    <form class="voucher-form" data-voucher-form>
+      <input name="code" placeholder="Nhập mã" autocomplete="off" aria-label="Mã giảm giá" />
       <button class="btn btn-outline" type="submit">Áp dụng</button>
     </form>
-    <p class="voucher-msg" aria-live="polite"></p>`;
+    <p class="voucher-msg" aria-live="polite"></p>
+  </details>`;
+}
+
+let addressProvider = () => customer.get().addresses[0] || null;
+/** Trang thanh toán đăng ký hàm trả về địa chỉ đang chọn để tính phí ship. */
+export function setAddressProvider(fn) {
+  addressProvider = fn;
 }
 
 /** Gắn xử lý cho ô voucher trong một vùng (root). */
@@ -133,10 +152,10 @@ export function bindVoucher(root) {
     btn.disabled = true;
     btn.textContent = 'Đang kiểm tra…';
     try {
-      const res = await checkVoucher(code, cart.items());
+      const res = await checkVoucher(code, cart.items(), addressProvider());
       if (res.ok) {
         cart.setVoucher(res.voucher);
-        toast(`Đã áp dụng mã ${code}`);
+        toast(res.applied ? `Đã áp dụng mã ${code}` : res.message || `Đã lưu mã ${code}`);
       } else {
         msg.textContent = res.message;
         msg.className = 'voucher-msg warn';
@@ -154,8 +173,16 @@ export function bindVoucher(root) {
   });
 }
 
-export function currentTotals() {
-  return computeTotals(cart.items(), catalog.products, catalog.settings, cart.voucher());
+export function currentTotals(address = addressProvider()) {
+  const code = cart.voucher();
+  return computeTotals(cart.items(), catalog.products, {
+    address,
+    zones: catalog.zones,
+    vouchers: catalog.vouchers,
+    code: code?.code || '',
+    codeVoucher: code,
+    settings: catalog.settings,
+  });
 }
 
 function renderDrawer() {
@@ -198,7 +225,7 @@ function renderDrawer() {
   }).join('');
 
   body.innerHTML = `
-    ${freeshipHtml(t)}
+    ${offerHtml(t)}
     <ul class="lines">${lines}</ul>
     <div class="drawer-foot">
       ${voucherHtml(t)}
@@ -271,6 +298,9 @@ export async function initLayout(active) {
 
   try {
     catalog = await getCatalog();
+    catalog.zones ||= [];
+    catalog.vouchers ||= [];
+    useProducts(catalog.products);
   } catch (err) {
     const main = document.querySelector('main');
     if (main) main.innerHTML = `<div class="container error-box"><h2>Không tải được dữ liệu</h2><p>${esc(err.message)}</p><button class="btn" onclick="location.reload()">Thử lại</button></div>`;
