@@ -397,8 +397,8 @@ function computeTotals(lines, products, opts = {}) {
 const DEMO_SETTINGS = {
   shop_name: 'Happinut',
   slogan: 'Hạt ngon mỗi ngày, vui khoẻ mỗi nhà',
-  hotline: '0900 000 000',
-  zalo: '0900000000',
+  hotline: '0971 359 196',
+  zalo: '0971359196',
   messenger: '',
   ship_fee: 30000, // chỉ dùng khi sheet Delivery_Zones trống
   default_lead_days: 1,

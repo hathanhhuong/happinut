@@ -10,6 +10,7 @@ const catalog = await initLayout('');
 const root = document.getElementById('checkout');
 const saved = customer.get();
 const buildings = buildingZones(catalog.zones);
+const hotline = String(catalog.settings?.hotline || '').trim();
 // Mỗi lần mở trang thanh toán = 1 mã yêu cầu; gửi lại (mạng chập chờn, bấm 2 lần) không tạo đơn trùng
 const requestId = crypto.randomUUID();
 
@@ -162,10 +163,8 @@ function render() {
 
       <section class="panel">
         <h2>Thanh toán</h2>
-        <label class="pay-opt"><input type="radio" name="payment" value="COD" checked />
-          <span><b>Thanh toán khi nhận hàng (COD)</b><br /><span class="muted">Trả tiền mặt khi nhận</span></span></label>
-        <label class="pay-opt"><input type="radio" name="payment" value="BANK" />
-          <span><b>Chuyển khoản qua mã QR</b><br /><span class="muted">Quét mã QR sau khi đặt, đã có sẵn số tiền và nội dung</span></span></label>
+        <input type="hidden" name="payment" value="COD" />
+        <p class="pay-opt"><span><b>Thanh toán khi nhận hàng (COD)</b><br /><span class="muted">Trả tiền khi nhận hàng${hotline ? ` · Cần hỗ trợ gọi hotline <a href="tel:${esc(hotline.replace(/\s/g, ''))}">${esc(hotline)}</a>` : ''}</span></span></p>
       </section>
 
       <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
