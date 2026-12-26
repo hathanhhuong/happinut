@@ -43,7 +43,7 @@ function hue(str) {
 const STOCK_MATCH = [
   [/combo|hop qua|qua tet/, 'combo'],
   [/\bmix\b|thap cam/, 'hat-mix'],
-  [/granola/, 'granola'],
+  [/granola|yen mach/, 'granola'],
   [/\bbanh\b/, 'banh'],
   [/mac ca/, 'mac-ca'],
   [/oc cho/, 'oc-cho'],

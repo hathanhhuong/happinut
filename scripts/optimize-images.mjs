@@ -2,7 +2,7 @@
 //   photos/<mã-sản-phẩm>.jpg  → public/images/products/<mã>.webp  (ảnh thật của bạn)
 //   photos/stock/<loại>.jpg   → public/images/stock/<loại>.webp    (ảnh mạng theo danh mục, banner)
 // Rồi ghi danh sách ảnh có sẵn vào src/data/images.json để web chỉ dùng ảnh thật sự tồn tại.
-import { readdirSync, mkdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, mkdirSync, writeFileSync, existsSync, statSync, readFileSync } from 'node:fs';
 import { join, parse, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -11,7 +11,23 @@ import { DEMO_PRODUCTS } from '../src/demo-data.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const IMG = /\.(jpe?g|png|webp|heic|heif|avif|tiff?)$/i;
 const MAX = 1200;
-const knownIds = new Set(DEMO_PRODUCTS.map((p) => p.id));
+// Lấy mã sản phẩm từ Sheet thật (qua Apps Script); không có mạng thì dùng dữ liệu demo
+async function liveProducts() {
+  try {
+    const cfg = readFileSync(join(root, 'src/config.js'), 'utf8');
+    const url = cfg.match(/https:\/\/script\.google\.com\/macros\/s\/[^'"]+\/exec/)?.[0];
+    if (!url) return null;
+    const res = await fetch(url + '?action=catalog', { signal: AbortSignal.timeout(15000) });
+    const data = await res.json();
+    return data.ok ? data.products : null;
+  } catch {
+    return null;
+  }
+}
+const live = await liveProducts();
+const catalog = live || DEMO_PRODUCTS;
+const knownIds = new Set(catalog.map((p) => String(p.id)));
+console.log(live ? `Đối chiếu với ${live.length} sản phẩm trên Sheet thật.` : 'Không tải được Sheet, đối chiếu với dữ liệu demo.');
 
 /** "Hạt Điều Rang Muối (1).JPG" → "hat-dieu-rang-muoi-1" */
 function slug(s) {
@@ -47,7 +63,7 @@ async function convert(srcDir, outDir, { hero = false } = {}) {
 console.log('Ảnh sản phẩm (photos/):');
 const products = await convert(join(root, 'photos'), join(root, 'public/images/products'));
 const unknown = products.filter((id) => !knownIds.has(id));
-if (unknown.length) console.log(`  ℹ Không có trong dữ liệu demo: ${unknown.join(', ')} (bình thường nếu Sheet thật có các mã này; nếu không, đổi tên file theo mã sản phẩm)`);
+if (unknown.length) console.warn(`  ⚠ Không khớp mã sản phẩm nào: ${unknown.join(', ')} — đổi tên file theo đúng cột id trong Sheet`);
 console.log('Ảnh mẫu theo danh mục (photos/stock/):');
 const stock = await convert(join(root, 'photos/stock'), join(root, 'public/images/stock'), { hero: true });
 
@@ -57,5 +73,7 @@ const manifest = {
   products: list(join(root, 'public/images/products')).sort(),
   stock: list(join(root, 'public/images/stock')).sort(),
 };
+const noPhoto = catalog.filter((p) => !p.image_url && !manifest.products.includes(String(p.id))).map((p) => `${p.id} (${p.name})`);
+if (noPhoto.length) console.log(`  Sản phẩm chưa có ảnh riêng (đang dùng ảnh theo loại/ảnh tạm):\n    ${noPhoto.join('\n    ')}`);
 writeFileSync(join(root, 'src/data/images.json'), JSON.stringify(manifest, null, 2) + '\n');
 console.log(`Xong: ${manifest.products.length} ảnh sản phẩm, ${manifest.stock.length} ảnh mẫu → src/data/images.json`);

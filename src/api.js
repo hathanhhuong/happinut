@@ -1,7 +1,7 @@
 import { API_URL, DEMO_MODE } from './config.js';
 
 const CATALOG_KEY = 'hn_catalog_v2';
-const CATALOG_TTL = 5 * 60 * 1000;
+const CATALOG_TTL = 60 * 1000; // 1 phút: sửa Sheet xong web cập nhật nhanh
 
 // ---------- Kết nối: Google Apps Script thật, hoặc bản demo chạy trong trình duyệt ----------
 let demoPromise = null;
